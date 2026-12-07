@@ -149,5 +149,9 @@ Publishing is a separate human-gated step:
 3. Create the GitHub Release manually.
 4. Attach the inspected bundles and their SHA-256 manifests to the release.
 5. Record the release URL and the exact verification commands used.
+6. Update `Casks/quotabar.rb` in
+   [majiayu000/homebrew-tap](https://github.com/majiayu000/homebrew-tap): set
+   `version` and both `sha256` values from the attached DMGs' SHA-256 manifest,
+   then check `brew install --cask majiayu000/tap/quotabar` on a Mac.
 
 Do not publish a release from an unreviewed workflow run.
