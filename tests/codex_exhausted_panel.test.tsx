@@ -83,7 +83,7 @@ async function render_exhausted(options?: {
 
 describe('Codex exhausted panel', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     vi.setSystemTime((WEEKLY_RESET - 86_400) * 1000);
   });
 
@@ -148,6 +148,63 @@ describe('Codex exhausted panel', () => {
     expect(text.includes('$186.00')).toBe(visible);
     expect(text).not.toContain('Last estimate');
     await unmount(renderer);
+  });
+
+  it.each([40, 100])('expires a mounted %i%% week without polling or refetching', async (usedPercent) => {
+    vi.setSystemTime(WEEKLY_RESET * 1000 - 5_000);
+    const renderer = await render_exhausted({
+      usedPercent,
+      valueObservedAt: new Date().toISOString(),
+    });
+    await act(async () => { vi.advanceTimersByTime(4_999); });
+    expect(rendered_text(renderer)).toContain('$186.00');
+    expect(rendered_text(renderer)).toContain('tokens left');
+
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(rendered_text(renderer)).not.toContain('API-equivalent week');
+    expect(rendered_text(renderer)).not.toContain('tokens left');
+    expect(backend.getCodexRateLimits).toHaveBeenCalledTimes(1);
+    expect(backend.getCodexWeeklyQuota).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    await unmount(renderer);
+  });
+
+  it.each([false, true])('reschedules a replaced week (already expired: %s) and cleans up on unmount', async (expired) => {
+    vi.setSystemTime(WEEKLY_RESET * 1000 - 5_000);
+    const renderer = await render_exhausted({ valueObservedAt: new Date().toISOString() });
+    if (expired) {
+      await act(async () => { vi.advanceTimersByTime(5_000); });
+      expect(rendered_text(renderer)).not.toContain('$186.00');
+    }
+
+    const nextReset = WEEKLY_RESET + 7 * 86_400;
+    vi.mocked(backend.getCodexRateLimits).mockResolvedValue({
+      connected: true,
+      primary: { usedPercent: 20, windowMinutes: 10_080, resetsAt: nextReset },
+    });
+    vi.mocked(backend.getCodexWeeklyQuota).mockResolvedValue({
+      valueEstimate: {
+        observedAt: new Date().toISOString(),
+        windowStartedAt: new Date(WEEKLY_RESET * 1000).toISOString(),
+        resetsAt: new Date(nextReset * 1000).toISOString(),
+        usedPct: 20, observedCostUsd: 50, estimatedWeeklyValueUsd: 250,
+        observedTokens: 1_000_000, estimatedWeeklyTokens: 5_000_000,
+        astraEquivalentWeeklyTokens: 5_000_000, modelEstimates: [],
+      },
+    });
+    await act(async () => {
+      renderer.update(createElement(CodexPanel, {
+        autoRefreshIntervalMs: 0, showCostSummary: false, manualRefreshNonce: 1,
+      }));
+    });
+    expect(vi.getTimerCount()).toBe(1);
+    await act(async () => { vi.advanceTimersByTime(5_000); });
+    expect(rendered_text(renderer)).toContain('$250.00');
+    expect(rendered_text(renderer)).toContain('tokens left');
+    expect(backend.getCodexRateLimits).toHaveBeenCalledTimes(2);
+    expect(backend.getCodexWeeklyQuota).toHaveBeenCalledTimes(2);
+    await unmount(renderer);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('hides a prior-week estimate when the official reset no longer matches', async () => {
