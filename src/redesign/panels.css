@@ -544,6 +544,21 @@
   white-space: nowrap;
 }
 
+.weekly-remaining-workload {
+  display: grid;
+  gap: 3px;
+  margin-top: 9px;
+  color: var(--sub);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.weekly-remaining-workload strong {
+  color: var(--text);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
 .weekly-model-estimate {
   display: grid;
   gap: 4px;
@@ -1214,3 +1229,9 @@
 .action-btn { min-height: 32px; }
 .icon-action { width: 32px; height: 32px; }
 .settings-btn { margin-left: auto; }
+
+@media (max-width: 330px) {
+  .weekly-value-source-toggle { flex-wrap: wrap; gap: 5px; }
+  .weekly-model-estimate strong { font-size: 14px; }
+  .weekly-value-body { gap: 6px; }
+}

@@ -129,9 +129,10 @@ describe('live bilingual rendering', () => {
         usedPct: 40, observedCostUsd: 80, estimatedWeeklyValueUsd: 200,
         observedTokens: 360_000_000, estimatedWeeklyTokens: 900_000_000,
         astraEquivalentWeeklyTokens: astraEquivalent,
+        solEquivalentWeeklyTokens: isLocal ? 3_600_000_000 : null,
         modelEstimates: [
-          ...(astraTokens === undefined ? [] : [{ model: 'gpt-6-astra', estimatedWeeklyTokens: astraTokens, sampleTokens: 90_000_000, sampleUsedPct: 10 }]),
-          { model: 'gpt-6.2-sol', estimatedWeeklyTokens: 2_000_000_000, sampleTokens: 200_000_000, sampleUsedPct: 10 },
+          ...(astraTokens === undefined ? [] : [{ model: 'gpt-6.3-astra', estimatedWeeklyTokens: astraTokens, sampleTokens: 90_000_000, sampleUsedPct: 10 }]),
+          { model: 'gpt-6.2-sol', estimatedWeeklyTokens: null, sampleTokens: 0, sampleUsedPct: 0 },
           { model: 'gpt-5.6-luna', estimatedWeeklyTokens: null, sampleTokens: 0, sampleUsedPct: 0 },
           { model: 'codex-auto-review', estimatedWeeklyTokens: 12_000_000_000, sampleTokens: 1_200_000_000, sampleUsedPct: 10 },
         ],
@@ -149,42 +150,48 @@ describe('live bilingual rendering', () => {
       expect(toggles()[0].props['aria-pressed']).toBeUndefined();
     }
     expect(rows()).toHaveLength(2);
-    expect(rows().map((row) => row.findByType('span').children.join(''))).toEqual(['Astra', 'GPT-6.2 Sol']);
-    expect(rows()[0].findByType('strong').children.join('')).toBe(isLocal ? '≈900M tokens / week' : '≈914.8M tokens / week');
-    expect(rows()[1].findByType('strong').children.join('')).toBe(isLocal ? '≈4.5B tokens / week' : '≈4.6B tokens / week');
-    expect(JSON.stringify(renderer!.toJSON())).toContain(isLocal ? 'Price conversion from Astra · 5× tokens' : 'Community reference');
+    if (isLocal) {
+      expect(JSON.stringify(renderer!.toJSON())).toContain('≈540M tokens left');
+      if (astraTokens) expect(JSON.stringify(renderer!.toJSON())).toContain('Local sample · 10% of quota');
+    } else {
+      expect(JSON.stringify(renderer!.toJSON())).toContain('No matching sample');
+    }
+    expect(rows().map((row) => row.findByType('span').children.join(''))).toEqual(['GPT-6.3 Astra', 'GPT-6.2 Sol']);
+    expect(rows()[0].findByType('strong').children.join('')).toBe(isLocal ? '≈900M tokens / week' : '—');
+    expect(rows()[1].findByType('strong').children.join('')).toBe(isLocal ? '≈3.6B tokens / week' : '—');
+    expect(JSON.stringify(renderer!.toJSON())).toContain(isLocal ? 'Standard API price equivalent' : 'Community reference');
     for (const unwanted of ['codex-auto-review', 'gpt-5.6-luna', 'If only', 'Insufficient sample']) {
       expect(JSON.stringify(renderer!.toJSON())).not.toContain(unwanted);
     }
     expect(JSON.stringify(renderer!.toJSON())).toContain('These alternatives cannot be added together');
     await act(async () => { setLanguagePreference('zh-CN'); });
-    expect(rows()[0].findByType('span').children.join('')).toBe('Astra');
-    expect(rows()[0].findByType('strong').children.join('')).toBe(isLocal ? '≈9亿 Token / 周' : '≈9.1亿 Token / 周');
-    expect(rows()[1].findByType('strong').children.join('')).toBe(isLocal ? '≈45亿 Token / 周' : '≈45.7亿 Token / 周');
+    expect(rows()[0].findByType('span').children.join('')).toBe('GPT-6.3 Astra');
+    expect(rows()[0].findByType('strong').children.join('')).toBe(isLocal ? '≈9亿 Token / 周' : '—');
+    expect(rows()[1].findByType('strong').children.join('')).toBe(isLocal ? '≈36亿 Token / 周' : '—');
     const chinese = JSON.stringify(renderer!.toJSON());
-    expect(chinese).toContain(isLocal ? '按 Astra 价格折算 · 5 倍 Token' : '社区参考');
+    expect(chinese).toContain(isLocal ? '按标准 API 单价折算' : '社区参考');
     expect(chinese).not.toContain('样本不足');
     expect(chinese).not.toContain('若全用');
     if (!isLocal) {
       expect(chinese).toContain('Pro 20×');
       expect(chinese).toContain('非当前账户额度');
       expect(chinese).toContain('codex-quota.manetli.com');
-      expect(chinese).toContain('2026-10-11');
+      expect(chinese).toContain('2026-12-11');
     }
     expect(JSON.stringify(renderer!.toJSON())).toContain('同一份周额度的不同用法，不能相加');
     if (isLocal) {
       expect(toggles()[0].props['aria-label']).toBe('切换到社区参考');
       await act(async () => { toggles()[0].props.onClick(); });
-      expect(rows()[0].findByType('strong').children.join('')).toBe('≈9.1亿 Token / 周');
-      expect(rows()[1].findByType('strong').children.join('')).toBe('≈45.7亿 Token / 周');
+      expect(rows()[0].findByType('strong').children.join('')).toBe('—');
+      expect(rows()[1].findByType('strong').children.join('')).toBe('—');
       expect(toggles()[0].props['aria-label']).toBe('切换到本机估算');
       expect(toggles()[0].props['aria-pressed']).toBe(false);
       await act(async () => { setLanguagePreference('en'); });
       expect(toggles()[0].props['aria-label']).toBe('Switch to local estimate');
-      expect(rows()[0].findByType('strong').children.join('')).toBe('≈914.8M tokens / week');
+      expect(rows()[0].findByType('strong').children.join('')).toBe('—');
       await act(async () => { toggles()[0].props.onClick(); });
       expect(rows()[0].findByType('strong').children.join('')).toBe('≈900M tokens / week');
-      expect(rows()[1].findByType('strong').children.join('')).toBe('≈4.5B tokens / week');
+      expect(rows()[1].findByType('strong').children.join('')).toBe('≈3.6B tokens / week');
       expect(renderer!.root.findByProps({ className: 'weekly-value-gauge-center' }).findByType('strong').children.join('')).toBe('60%');
       expect(fetch).toHaveBeenCalledTimes(1);
     } else {

@@ -29,6 +29,8 @@ import {
   isHardDisplayCheck,
   isSoftDisplayCheck,
   isWeeklyExhausted,
+  remainingWorkload,
+  weeklyPaceForecast,
 } from '../services/codex_weekly_display';
 import { getAvailableResetCredits, getExhaustedWeekTip, getHighUsageTip } from '../services/detail_helpers';
 import { remainingPercent, formatPaceText, formatPlanType, formatResetTime, getRemainingProgressStyle } from '../utils/quota_format';
@@ -397,6 +399,8 @@ export default function CodexPanel({
   const hasLocalTokenCapacity = localTokenCapacity.source === 'local';
   const weeklyTokenCapacity = preferCommunityCapacity ? getWeeklyTokenCapacity(null) : localTokenCapacity;
   const usesCommunityCapacity = weeklyTokenCapacity.source === 'community';
+  const remainingTokens = displayedWeeklyValueEstimate && !valueIsLastEstimate && !showingStaleLimits
+    ? remainingWorkload(displayedWeeklyValueEstimate) : null;
   const capacityToggleLabel = !hasLocalTokenCapacity
     ? t("Why local estimate is unavailable")
     : usesCommunityCapacity ? t("Switch to local estimate") : t("Switch to community reference");
@@ -429,7 +433,9 @@ export default function CodexPanel({
   };
   const renderForecast = (window: CodexRateLimitWindow) => {
     const forecast = getQuotaForecast(forecasts, { provider: 'codex', label: codexWindowLabel(window.windowMinutes) });
-    return forecast ? <QuotaForecastLine forecast={forecast} /> : null;
+    const pace = forecast ?? (window === officialWeeklyLimit && window === officialWeeklyWindow && !showingStaleLimits
+      ? weeklyPaceForecast(displayedWeeklyQuota) : undefined);
+    return pace ? <QuotaForecastLine forecast={pace} /> : null;
   };
   const exhaustedTip = weeklyExhausted
     ? getExhaustedWeekTip(formatResetAt(officialWeeklyLimit?.resetsAt), availableResetCredits.length)
@@ -635,17 +641,25 @@ export default function CodexPanel({
                       )}
                     </button>
                   </div>
+                  {remainingTokens != null && !usesCommunityCapacity && (
+                    <div className="weekly-remaining-workload">
+                      <strong>{t("≈{tokens} tokens left", { tokens: COMPACT_TOKEN_FORMAT().format(remainingTokens) })}</strong>
+                      <small>{t("At this week’s model and speed mix")}</small>
+                    </div>
+                  )}
                   <div className="weekly-value-body">
                     <div className="weekly-value-metrics">
-                      <div className="weekly-model-estimate">
-                        <span>Astra</span>
-                        <strong>{t("≈{tokens} tokens / week", { tokens: COMPACT_TOKEN_FORMAT().format(weeklyTokenCapacity.astraTokens) })}</strong>
-                      </div>
-                      <div className="weekly-model-estimate">
-                        <span>{weeklyReference.pricing.solLabel}</span>
-                        <strong>{t("≈{tokens} tokens / week", { tokens: COMPACT_TOKEN_FORMAT().format(weeklyTokenCapacity.solTokens) })}</strong>
-                        <small>{t("Price conversion from Astra · {ratio}× tokens", { ratio: weeklyReference.pricing.solTokensPerAstraToken })}</small>
-                      </div>
+                      {weeklyTokenCapacity.rows.map(({ label, tokens, samplePct }) => (
+                        <div className="weekly-model-estimate" key={label}>
+                          <span>{label}</span>
+                          <strong>{tokens == null ? "—" : t("≈{tokens} tokens / week", { tokens: COMPACT_TOKEN_FORMAT().format(tokens) })}</strong>
+                          <small>{tokens == null
+                            ? t("No matching sample")
+                            : usesCommunityCapacity ? t("Community reference")
+                            : samplePct == null ? t("Standard API price equivalent")
+                            : t("Local sample · {pct}% of quota", { pct: Number(samplePct.toFixed(1)) })}</small>
+                        </div>
+                      ))}
                     </div>
                     <div
                       className="weekly-value-gauge"
@@ -668,22 +682,22 @@ export default function CodexPanel({
                     {usesCommunityCapacity && (
                       <>
                         <span>{t("Community sample · Pro 20× · Standard speed · Not your account's allowance")}</span>
-                        <span>{weeklyReference.community.source} · {weeklyReference.community.snapshotAt.slice(0, 10)}</span>
+                        {weeklyTokenCapacity.stale && <span className="quota-pace warning">{t("Community data expired")}</span>}
+                        <span>{weeklyReference.community.source} · {weeklyReference.community.dataThrough.slice(0, 10)}</span>
                       </>
                     )}
                     {!usesCommunityCapacity && <span>{t("Calculated from this device's weekly usage and token mix · Cached input included")}</span>}
                     <span>{t("Excludes GPT-Reserve complimentary usage")}</span>
                     {displayedWeeklyValueEstimate && (
                       <details className="weekly-value-diagnostic">
-                        <summary>{t("API-equivalent week · current mix")}</summary>
-                        <p>≈{USD_FORMAT().format(displayedWeeklyValueEstimate.estimatedWeeklyValueUsd)}</p>
+                        <summary>{t("API-equivalent week · current mix")} · ≈{USD_FORMAT().format(displayedWeeklyValueEstimate.estimatedWeeklyValueUsd)}</summary>
                         <p>{t("Based on {p0}% remaining · {p1} local", { p0: remainingPercent(displayedWeeklyValueEstimate.usedPct), p1: USD_FORMAT().format(displayedWeeklyValueEstimate.observedCostUsd) })}</p>
                         <p>{t("Standard API prices · Not a bill")}</p>
-                        <p>{t("Local weekly API value ÷ Astra price per token at this device's input/cache/output mix.")}</p>
+                        <p>{t("Each model is priced separately using local input, cache, output and context lengths.")}</p>
+                        <p>{t("Standard speed on eligible plans includes about 3× as much Astra 6.3 usage as 6.2. Local samples already reflect actual consumption.")}</p>
                         <p>{valueIsLastEstimate
                           ? t("{p0} observed tokens · Not an official allowance · snapshot not refreshed", { p0: COMPACT_TOKEN_FORMAT().format(displayedWeeklyValueEstimate.observedTokens) })
                           : t("{p0} observed tokens · Not an official allowance", { p0: COMPACT_TOKEN_FORMAT().format(displayedWeeklyValueEstimate.observedTokens) })}</p>
-                        {!usesCommunityCapacity && <p>{t("Astra-to-Sol conversion uses standard API prices checked on {date}; not a measured Sol quota.", { date: weeklyReference.pricing.checkedAt })}</p>}
                         <p>{t("Other devices, cloud usage and workload changes can skew the estimate.")}</p>
                       </details>
                     )}

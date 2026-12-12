@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  getLocalCapacityUnavailableMessage,
+  getLocalCapacityUnavailableMessage, getWeeklyTokenCapacity, communityIsStale,
+  remainingWorkload, weeklyPaceForecast,
 } from '../src/services/codex_weekly_display';
 
 describe('local capacity unavailable copy', () => {
@@ -32,5 +33,45 @@ describe('local capacity unavailable copy', () => {
     });
     expect(copy).toContain('Weekly value unavailable because prices are missing for gpt-reserve.');
     expect(copy).toContain('tap Refresh.');
+  });
+});
+
+describe('Codex 6.3 capacity and remaining work', () => {
+  const now = Date.parse('2026-12-12T12:00:00Z');
+  const estimate = {
+    observedAt: new Date(now).toISOString(), resetsAt: '2026-12-16T12:00:00Z',
+    windowStartedAt: '2026-12-09T12:00:00Z', usedPct: 25,
+    observedCostUsd: 120, estimatedWeeklyValueUsd: 480,
+    observedTokens: 250_000, estimatedWeeklyTokens: 1_000_000,
+    astraEquivalentWeeklyTokens: 600_000, solEquivalentWeeklyTokens: 2_400_000,
+    modelEstimates: [{ model: 'gpt-6.3-astra', estimatedWeeklyTokens: 900_000,
+      sampleTokens: 90_000, sampleUsedPct: 10 }],
+  };
+
+  it('keeps measured consumption separate from the two price equivalents', () => {
+    expect(getWeeklyTokenCapacity(estimate).rows.map(row => row.tokens)).toEqual([900_000, 2_400_000]);
+    expect(remainingWorkload(estimate, now)).toBe(750_000);
+    const old = { ...estimate.modelEstimates[0], model: 'gpt-6-astra' };
+    const small = { ...estimate.modelEstimates[0], sampleUsedPct: 1 };
+    const mixed = { ...estimate, modelEstimates: [old, small], solEquivalentWeeklyTokens: null };
+    expect(getWeeklyTokenCapacity(mixed).rows.map(row => row.tokens)).toEqual([600_000, null]);
+  });
+
+  it('does not extrapolate noisy or expired windows or count a promotion twice', () => {
+    expect(remainingWorkload({ ...estimate, usedPct: 1 }, now)).toBeNull();
+    expect(remainingWorkload({ ...estimate, usedPct: 100 }, now)).toBe(0);
+    expect(remainingWorkload(estimate, Date.parse(estimate.resetsAt))).toBeNull();
+    expect(communityIsStale('2026-12-11', now)).toBe(false);
+    expect(communityIsStale('2026-10-11', now)).toBe(true);
+    expect(communityIsStale('invalid', now)).toBe(true);
+  });
+
+  it('falls back to the current week’s observed pace only before reset', () => {
+    const quota = { ...estimate, remainingPct: 75, windowMinutes: 10080,
+      status: 'on_track' as const, projectedPctAtReset: 60 };
+    expect(weeklyPaceForecast(quota, now)?.kind).toBe('after_reset');
+    const fast = { ...quota, estimatedDepletionAt: '2026-12-14T12:00:00Z', projectedPctAtReset: 120 };
+    expect(weeklyPaceForecast(fast, now)?.kind).toBe('before_reset');
+    expect(weeklyPaceForecast(fast, Date.parse(fast.resetsAt))).toBeUndefined();
   });
 });

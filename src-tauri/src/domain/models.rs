@@ -191,6 +191,8 @@ pub struct CodexWeeklyValueEstimate {
     pub estimated_weekly_tokens: f64,
     #[serde(rename = "astraEquivalentWeeklyTokens")]
     pub astra_equivalent_weekly_tokens: Option<f64>,
+    #[serde(rename = "solEquivalentWeeklyTokens")]
+    pub sol_equivalent_weekly_tokens: Option<f64>,
     #[serde(rename = "modelEstimates")]
     pub model_estimates: Vec<CodexModelTokenEstimate>,
 }
@@ -289,6 +291,7 @@ impl From<ccstats::CodexWeeklyValueEstimate> for CodexWeeklyValueEstimate {
             observed_tokens: estimate.observed_tokens,
             estimated_weekly_tokens: estimate.estimated_weekly_tokens,
             astra_equivalent_weekly_tokens: estimate.astra_equivalent_weekly_tokens,
+            sol_equivalent_weekly_tokens: estimate.sol_equivalent_weekly_tokens,
             model_estimates: estimate
                 .model_estimates
                 .into_iter()

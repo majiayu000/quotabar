@@ -1,15 +1,9 @@
 {
   "community": {
-    "astraWeeklyTokens": 914830989,
     "source": "codex-quota.manetli.com",
-    "url": "https://codex-quota.manetli.com/data/",
-    "snapshotAt": "2026-10-11T14:57:34.375Z"
-  },
-  "pricing": {
-    "solLabel": "GPT-6.2 Sol",
-    "solTokensPerAstraToken": 5,
-    "checkedAt": "2026-11-19",
-    "astraUrl": "https://openai.com/index/gpt-6-astra/",
-    "solUrl": "https://developers.openai.com/api/docs/models/gpt-6.2-sol"
+    "url": "https://codex-quota.manetli.com/public-stats.json",
+    "dataThrough": "2026-12-11T23:59:59.999Z",
+    "astraWeeklyTokens": null,
+    "solWeeklyTokens": null
   }
 }

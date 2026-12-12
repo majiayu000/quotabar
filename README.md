@@ -38,7 +38,7 @@ still needs confirmation in [GH186](specs/GH186/tasks.md).
 [agent-sessions](https://github.com/majiayu000/agent-sessions) reads native
 session records and preserves provenance.
 [ccstats](https://github.com/majiayu000/ccstats) handles local accounting,
-pricing and CLI/SDK/machine interfaces. QuotaBar uses its published SDK and owns
+pricing and CLI/SDK/machine interfaces. QuotaBar uses its SDK and owns
 the tray, desktop analysis, alerts and settings. Install QuotaBar to use the app;
 you do not need to install those libraries or the separate ccstats desktop.
 See [product boundaries](PRODUCT.md) and [delivery status](docs/product/delivery-status.md).
@@ -170,13 +170,11 @@ analysis runs in the background. First-run loading has a reduced-motion-aware
 animation. Invalid Claude credentials require login before a quota request;
 failed reads wait for a manual recheck, with rate-limit deadlines still applied.
 
-The repositories remain separate. QuotaBar depends on the published ccstats
-0.12.0 SDK from crates.io; Cargo.lock pins the resolved version. Claude/Codex
-parsing is shared through
-agent-sessions. The SDK excludes the independent gpt-reserve pool from subscription
-week estimates while retaining it in general usage, and includes Grok 4.7 pricing.
-No local SDK archive or patch preparation is needed. Official quota percentages
-remain provider-reported; ordinary Luna usage is not excluded.
+QuotaBar 0.8.0 uses the ccstats 0.12.0 SDK with a
+[pinned pricing update](https://github.com/majiayu000/ccstats/commit/cdcf14d382e2199272156ff1f308f6e5c683d857).
+Cargo fetches that exact revision from GitHub. No sibling checkout is required.
+The SDK excludes the independent gpt-reserve pool from subscription estimates
+and retains it in general usage. Official percentages come from the provider.
 
 Cost estimates automatically use the SDK's public
 [LiteLLM price catalog](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json).
@@ -194,41 +192,30 @@ Above 272K input tokens, the full request uses $4 input, $0.20 cached input,
 $5 cache writes, and $15 output. These are API-equivalent estimates, not
 subscription charges.
 
-Weekly token capacity shows only **Astra** and **GPT-6.2 Sol**. It defaults to
-the local estimate when available. Click the source badge to switch between
-local and community values; the badge flips horizontally and respects reduced
-motion. Switching does not refetch usage or change the official quota percentage.
+The weekly card shows **GPT-6.3 Astra** and **GPT-6.2 Sol**. A continuous
+single-model span covering at least five percentage points of this week’s
+quota supplies a local capacity estimate. Otherwise each model is priced
+independently using the current input, cache, output and long-context mix.
+For example, [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+costs $8 for input, $0.40 for cached input, $10 for a 30-minute cache write
+and $40 for output per million tokens at standard short-context rates.
+The equivalent token counts describe alternative workloads at the same API
+value. They are estimates and cannot be added.
 
-Local conversion uses all matched token records in the current weekly window,
-including cached input. Divide their API-equivalent cost by the official used
-fraction to estimate the full-week value. Reprice those same input/cache/output
-tokens as Astra, then calculate `weekly value / Astra replay cost × observed
-tokens`. This works with mixed-model usage and does not require a continuous
-single-model span or five percentage points of usage. Sol shows its API-price
-equivalent: Astra tokens × 5. The
-[Astra](https://openai.com/index/gpt-6-astra/) and
-[GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) standard API
-input, cache-write, and output prices checked on November 19, 2026 have the same
-5 ratio. Cached input is 10× ($1.00 / $0.10). Local conversion uses the 5×
-standard-rate ratio. This is price conversion, not a measured Sol subscription allowance.
+Remaining tokens use observed local tokens × remaining percentage ÷ used
+percentage. They appear from 5% usage when the official window matches a fresh
+estimate. The estimate assumes the current model mix and speed settings
+continue. Actual consumption already reflects [plan-specific usage allowances](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex).
+Changing speed or using other devices can skew the result. Recent provider
+readings take priority over the full-window pace forecast.
 
-The **community reference** view shows Astra ≈914.8M observed tokens per full
-week, including cached input, from [Codex Weekly Quota
-Observatory](https://codex-quota.manetli.com/data/), snapshot
-`2026-10-11T14:57:34.375Z`, one Pro 20× account at Standard speed. GPT-6.2 Sol
-uses the same 5× API-price conversion as the local view. The observatory does
-not yet publish a dedicated 6.2 Sol week, so QuotaBar does not invent a Sol
-sample. These values are not the current account's allowance. The source and date
-are shown in the panel; the Astra reference and dated price ratio live in
-`src/services/codex_weekly_reference.json`.
-If local data or Astra pricing is unavailable, the panel uses the community view
-and disables the switch with an explicit unavailable label.
+The community view accepts matching Pro 20× Standard weekly samples from
+[Codex Quota Observatory](https://codex-quota.manetli.com/data/). Missing
+samples display a dash. Snapshots older than 14 days are marked expired
+and their figures are hidden. Maintainers can refresh the bundled reference
+with `node scripts/refresh_codex_reference.mjs`.
 
-The two rows represent alternative uses of one quota and cannot be added.
-Other devices, cloud usage and workload changes can skew local estimates.
-Official remaining percentages stay provider-reported. The mixed-workload
-API-equivalent value and any local valuation errors remain in collapsed details.
-SDK changes are tested and released in ccstats first, then adopted with an explicit Cargo dependency update.
+Once the pricing update ships on crates.io, QuotaBar can replace the Git revision with that SDK release.
 
 ```bash
 npm ci

@@ -160,6 +160,7 @@ mod tests {
             observed_tokens: 1_000,
             estimated_weekly_tokens: 4_000.0,
             astra_equivalent_weekly_tokens: Some(4_000.0),
+            sol_equivalent_weekly_tokens: Some(16_000.0),
             model_estimates: vec![ccstats::CodexModelTokenEstimate {
                 model: "gpt-6-astra".to_string(),
                 estimated_weekly_tokens: Some(4_000.0),
@@ -258,6 +259,10 @@ mod tests {
         assert_eq!(data.error.as_deref(), Some("No local quota snapshot"));
         assert!(data.value_estimate.is_some());
         let payload = serde_json::to_value(&data).unwrap();
+        assert_eq!(
+            payload["valueEstimate"]["solEquivalentWeeklyTokens"],
+            16_000.0
+        );
         assert_eq!(
             payload["valueEstimate"]["modelEstimates"],
             serde_json::json!([{
