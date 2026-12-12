@@ -61,6 +61,7 @@ try {
     if (shot.provider) {
       await page.locator(`.provider-card[data-provider="${shot.provider}"]`).click();
       await page.waitForTimeout(1500);
+      await page.locator(".weekly-value-card").scrollIntoViewIfNeeded();
     }
     if (errors.length) throw new Error(`${shot.name}: ${errors.join('; ')}`);
     const file = path.join(outputDir, `${shot.name}.png`);

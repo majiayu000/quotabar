@@ -12,9 +12,9 @@ docs/assets/quotabar-demo-workspace-dark.png        desktop workspace overview, 
 
 All are captured at device scale factor 2.
 
-The current set was captured on 2026-11-06 for QuotaBar `v0.7.2` from a
-production Vite build of the React UI served by `vite preview` and rendered in
-headless Chromium.
+The Codex detail screenshot was refreshed on 2026-12-12 for QuotaBar `v0.8.0`.
+The overview and workspace screenshots were captured on 2026-11-06 for `v0.7.2`.
+All use a production Vite build served by `vite preview` in headless Chromium.
 
 Scope:
 
@@ -30,9 +30,8 @@ Scope:
   `addInitScript`. Nothing under `src/` imports it, so it is not in the
   application bundle. Check with `npm run build && grep -r "Illustrative demo source" dist`
   (expect no matches).
-- The Codex "Weekly token capacity" card uses the community reference data
-  bundled with the app (`src/services/codex_weekly_reference.json`), not the
-  mock.
+- The Codex weekly card uses a simulated local Astra sample and a Sol
+  price equivalent. Both values come from the mock backend.
 - It does not run inside the Tauri desktop shell or exercise the Rust backend,
   native tray icon, provider connectivity, or signed/notarized artifacts.
 - Desktop widget and notification artwork in redesign docs is static preview

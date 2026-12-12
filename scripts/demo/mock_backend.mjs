@@ -42,6 +42,21 @@ export function installMockBackend({ nowIso }) {
   };
   const codexResetCredits = { connected: true, availableCount: 0, credits: [] };
   const codexWeeklyQuota = {
+    valueEstimate: {
+      observedAt: iso(now),
+      windowStartedAt: iso(now - 3 * DAY + 2 * HOUR),
+      resetsAt: iso(now + 4 * DAY + 2 * HOUR),
+      usedPct: 46,
+      observedCostUsd: 460,
+      estimatedWeeklyValueUsd: 1000,
+      observedTokens: 460_000_000,
+      estimatedWeeklyTokens: 1_000_000_000,
+      astraEquivalentWeeklyTokens: 900_000_000,
+      solEquivalentWeeklyTokens: 3_600_000_000,
+      modelEstimates: [
+        { model: 'gpt-6.3-astra', estimatedWeeklyTokens: 1_100_000_000, sampleTokens: 110_000_000, sampleUsedPct: 10 },
+      ],
+    },
     quota: {
       observedAt: iso(now),
       resetsAt: iso(now + 4 * DAY + 2 * HOUR),

@@ -4,6 +4,8 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-12
+
 - Estimate remaining Codex tokens from actual weekly consumption. Show local single-model samples separately from API-equivalent estimates for GPT-6.3 Astra and GPT-6.2 Sol.
 - Use independent model prices with offline rates for GPT-6.2 and 6.3 Astra and GPT-6.2 Sol, including requests above 272K input tokens.
 - Hide expired and unmatched community samples and use the current week's pace when recent history is insufficient.
