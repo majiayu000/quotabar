@@ -135,7 +135,7 @@ export function checkWeeklyValueEstimate(
   const officialReset = (official.resetsAt ?? 0) * 1000;
   if (
     !Number.isFinite(estimateReset)
-    || officialReset <= 0
+    || officialReset <= now
     || estimateReset !== officialReset
   ) {
     return { ok: false, kind: 'hard', message: t("The local weekly value estimate does not match the quota reset.") };

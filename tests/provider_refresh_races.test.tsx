@@ -319,12 +319,20 @@ describe('Codex atomic bundle failures', () => {
 });
 
 describe('Codex weekly pace', () => {
+  const weeklyReset = 1_787_961_600;
+  const now = (weeklyReset - 86_400) * 1000;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+  });
+
   async function render_codex(
     weekly: CodexWeeklyQuotaData | Error,
     secondary: CodexRateLimits['secondary'] | null = {
       usedPercent: 40,
       windowMinutes: 10_080,
-      resetsAt: 1_787_961_600,
+      resetsAt: weeklyReset,
     },
     primary?: CodexRateLimits['primary'],
   ): Promise<ReactTestRenderer> {
@@ -434,7 +442,7 @@ describe('Codex weekly pace', () => {
     }, null, {
       usedPercent: 25,
       windowMinutes: 10_080,
-      resetsAt: 1_787_961_600,
+      resetsAt: weeklyReset,
     });
 
     expect(rendered_text(renderer)).toContain('API-equivalent week');
@@ -458,7 +466,7 @@ describe('Codex weekly pace', () => {
         solEquivalentWeeklyTokens: 48_000_000,
         modelEstimates: [{ model: 'gpt-6.3-astra', estimatedWeeklyTokens: 16_000_000, sampleTokens: 800_000, sampleUsedPct: 5 }],
       },
-    }, null, { usedPercent: 5, windowMinutes: 10_080, resetsAt: 1_787_961_600 });
+    }, null, { usedPercent: 5, windowMinutes: 10_080, resetsAt: weeklyReset });
     expect(renderer.root.findByType('details').findByType('summary').children.join('')).toContain('≈$2,469.12');
     expect(renderer.root.findAllByProps({ className: 'weekly-model-estimate' })[0].findByType('strong').children.join('')).toBe('≈16M tokens / week');
     expect(renderer.root.findAllByProps({ className: 'weekly-model-estimate' })[1].findByType('strong').children.join('')).toBe('≈48M tokens / week');
@@ -474,7 +482,7 @@ describe('Codex weekly pace', () => {
     ['one percentage point mismatch', { usedPct: 39 }],
     ['reset mismatch', { resetsAt: '2026-09-05T00:00:00Z' }],
     ['one second reset mismatch', { resetsAt: '2026-08-29T00:00:01Z' }],
-    ['future observation', { observedAt: new Date(Date.now() + 11 * 60 * 1000).toISOString() }],
+    ['future observation', { observedAt: new Date(now + 11 * 60 * 1000).toISOString() }],
   ])('uses community capacity instead of a weekly value estimate with %s', async (_case, override) => {
     const renderer = await render_codex({
       quota: {
