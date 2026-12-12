@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CodexPanel from '../src/components/CodexPanel';
 import { backend } from '../src/services/backend';
 
@@ -82,7 +82,13 @@ async function render_exhausted(options?: {
 }
 
 describe('Codex exhausted panel', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime((WEEKLY_RESET - 86_400) * 1000);
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -122,6 +128,25 @@ describe('Codex exhausted panel', () => {
     expect(text).toContain('Weekly is used up. Resets');
     expect(text).not.toContain('bonus reset');
     expect(text).not.toContain('Bonus resets');
+    await unmount(renderer);
+  });
+
+  it.each([
+    { offsetMs: -1, ageMinutes: 1, visible: true },
+    { offsetMs: 0, ageMinutes: 1, visible: false },
+    { offsetMs: 1000, ageMinutes: 1, visible: false },
+    { offsetMs: 1000, ageMinutes: 11, visible: false },
+  ])('checks matching snapshots with reset offset $offsetMs ms (age $ageMinutes min)', async ({
+    offsetMs, ageMinutes, visible,
+  }) => {
+    vi.setSystemTime(WEEKLY_RESET * 1000 + offsetMs);
+    const renderer = await render_exhausted({
+      valueObservedAt: new Date(Date.now() - ageMinutes * 60_000).toISOString(),
+    });
+    const text = rendered_text(renderer);
+    expect(text.includes('API-equivalent week')).toBe(visible);
+    expect(text.includes('$186.00')).toBe(visible);
+    expect(text).not.toContain('Last estimate');
     await unmount(renderer);
   });
 
