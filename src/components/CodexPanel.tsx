@@ -337,6 +337,17 @@ export default function CodexPanel({
   }, [resetCredits, onBonusExpiring]);
 
   const officialWeeklyLimit = selectOfficialWeeklyLimitWindow(rateLimits);
+  // Snapshot validation runs during render. Expire an open panel even when
+  // polling is paused, without requesting another quota or local usage read.
+  const weeklyResetMs = (officialWeeklyLimit?.resetsAt ?? 0) * 1000;
+  const [lastResetCheck, setLastResetCheck] = useState(Date.now);
+  useEffect(() => {
+    if (!Number.isFinite(weeklyResetMs) || weeklyResetMs <= lastResetCheck) return;
+    const delay = Math.min(Math.max(weeklyResetMs - Date.now(), 0), 2_147_483_647);
+    const timer = setTimeout(() => setLastResetCheck(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [weeklyResetMs, lastResetCheck]);
+
   const weeklyExhausted = isWeeklyExhausted(officialWeeklyLimit?.usedPercent);
   const availableResetCredits = getAvailableResetCredits(resetCredits);
 
