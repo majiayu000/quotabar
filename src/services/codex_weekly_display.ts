@@ -2,21 +2,64 @@ import { t } from '../i18n';
 import weeklyReference from './codex_weekly_reference.json';
 import type { CodexRateLimitWindow, CodexWeeklyQuota, CodexWeeklyValueError, CodexWeeklyValueEstimate } from '../types/models';
 
+const community = weeklyReference.community;
+
+function positive(value?: number | null): value is number {
+  return value != null && Number.isFinite(value) && value > 0;
+}
+
+export function communityIsStale(through: string, now = Date.now()) {
+  const age = now - Date.parse(through);
+  return !Number.isFinite(age) || age < 0 || age > 14 * 86_400_000;
+}
+
 export function getWeeklyTokenCapacity(estimate: CodexWeeklyValueEstimate | null) {
-  const astraTokens = estimate?.astraEquivalentWeeklyTokens;
-  if (astraTokens != null && Number.isFinite(astraTokens) && astraTokens > 0) {
-    return {
-      source: 'local' as const,
-      astraTokens,
-      solTokens: astraTokens * weeklyReference.pricing.solTokensPerAstraToken,
-    };
+  const stale = communityIsStale(community.dataThrough);
+  const models = [
+    ['gpt-6.3-astra', 'GPT-6.3 Astra', estimate?.astraEquivalentWeeklyTokens, community.astraWeeklyTokens],
+    ['gpt-6.2-sol', 'GPT-6.2 Sol', estimate?.solEquivalentWeeklyTokens, community.solWeeklyTokens],
+  ] as const;
+  const local = models.map(([id, label, equivalent]) => {
+    const sample = estimate?.modelEstimates.find((row) => row.model === id);
+    // The SDK only attributes uninterrupted, single-model spans. Do not
+    // multiply observed consumption by plan promotions a second time.
+    if (sample && sample.sampleUsedPct >= 5 && sample.sampleUsedPct <= (estimate?.usedPct ?? 0)
+      && positive(sample.sampleTokens) && positive(sample.estimatedWeeklyTokens)) {
+      return { label, tokens: sample.estimatedWeeklyTokens, samplePct: sample.sampleUsedPct };
+    }
+    return { label, tokens: positive(equivalent) ? equivalent : null, samplePct: null };
+  });
+  if (local.some((row) => row.tokens !== null)) {
+    return { source: 'local' as const, rows: local, stale: false };
   }
-  const communityAstra = weeklyReference.community.astraWeeklyTokens;
   return {
-    source: 'community' as const,
-    astraTokens: communityAstra,
-    solTokens: communityAstra * weeklyReference.pricing.solTokensPerAstraToken,
+    source: 'community' as const, stale,
+    rows: models.map(([, label, , tokens]) => ({
+      label, tokens: !stale && positive(tokens) ? tokens : null, samplePct: null,
+    })),
   };
+}
+
+// Estimate the remaining workload directly from the account's measured burn.
+// This incorporates the actual speed mix even when logs omit the service tier.
+export function remainingWorkload(estimate: CodexWeeklyValueEstimate, now = Date.now()) {
+  const { usedPct, observedTokens, resetsAt } = estimate;
+  const reset = Date.parse(resetsAt);
+  if (!Number.isFinite(reset) || reset <= now || !positive(observedTokens)
+    || !Number.isFinite(usedPct) || usedPct < 5 || usedPct > 100) return null;
+  return Math.floor(observedTokens * (100 - usedPct) / usedPct);
+}
+
+export function weeklyPaceForecast(quota: CodexWeeklyQuota | null, now = Date.now()) {
+  if (!quota || !Number.isFinite(quota.usedPct) || quota.usedPct < 5 || quota.usedPct >= 100) return undefined;
+  const resetAtMs = Date.parse(quota.resetsAt);
+  if (!(resetAtMs > now)) return undefined;
+  const exhaustAtMs = Date.parse(quota.estimatedDepletionAt ?? '');
+  if (exhaustAtMs > now && exhaustAtMs < resetAtMs) {
+    return { kind: 'before_reset' as const, exhaustAtMs, resetAtMs };
+  }
+  return quota.projectedPctAtReset > 0 && quota.projectedPctAtReset < 100
+    ? { kind: 'after_reset' as const, resetAtMs } : undefined;
 }
 
 export type DisplayCheck =

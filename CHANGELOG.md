@@ -4,6 +4,10 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 ## Unreleased
 
+- Estimate remaining Codex tokens from actual weekly consumption. Show local single-model samples separately from API-equivalent estimates for GPT-6.3 Astra and GPT-6.2 Sol.
+- Use independent model prices with offline rates for GPT-6.2 and 6.3 Astra and GPT-6.2 Sol, including requests above 272K input tokens.
+- Hide expired and unmatched community samples and use the current week's pace when recent history is insufficient.
+
 ## 0.7.5 - 2026-11-23
 
 - Open the quota panel again when left-clicking a QuotaBar tray icon on macOS 27, instead of the context menu. Right-click still shows the menu. This comes from updating Tauri to 2.12.6, which includes the upstream tray-icon fix.

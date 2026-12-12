@@ -90,6 +90,11 @@ fn isolated_model_pricing_fixture() {
     let sessions = root.join("codex/sessions");
     std::fs::create_dir_all(&sessions).unwrap();
     let mut cases = vec![
+        // Missing catalog entries use bundled prices. Live runs use the downloaded rates.
+        ("astra-short", "gpt-6.3-astra", 200_000, 100_000, 20_000),
+        ("astra-long", "gpt-6.3-astra", 400_000, 100_000, 20_000),
+        ("astra-62", "gpt-6.2-astra", 200_000, 100_000, 20_000),
+        ("sol-62", "gpt-6.2-sol", 200_000, 100_000, 20_000),
         ("short", "gpt-6.1-sol", 200_000, 100_000, 20_000),
         ("long", "gpt-6.1-sol", 400_000, 100_000, 20_000),
     ];
@@ -118,12 +123,21 @@ fn isolated_model_pricing_fixture() {
         pricing_path.exists(),
         "online pricing must populate the cache"
     );
-    let expected = if live { 1.96 } else { 2.041 };
+    // Astra 6.3 costs $1.64 for the short request and $6.08 for the long one.
+    let expected = 7.72 + 1.64 + 0.41 + if live { 1.96 } else { 2.041 };
     for range in &overview.ranges {
         assert!(
             (range.cost_usd.unwrap() - expected).abs() < 1e-9,
             "expected {expected}, got {range:?}"
         );
+        for (name, cost) in [
+            ("gpt-6.3-astra", 7.72),
+            ("gpt-6.2-astra", 1.64),
+            ("gpt-6.2-sol", 0.41),
+        ] {
+            let model = range.models.iter().find(|item| item.model == name).unwrap();
+            assert!((model.cost_usd.unwrap() - cost).abs() < 1e-9, "{name}");
+        }
         let sol = range
             .models
             .iter()

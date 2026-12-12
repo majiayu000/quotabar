@@ -390,7 +390,7 @@ describe('Codex weekly pace', () => {
     expect(rendered_text(renderer)).toContain('GPT-6.2 Sol');
     expect(rendered_text(renderer)).toContain('Local estimate');
     expect(rendered_text(renderer)).toContain('Based on 60% remaining');
-    expect(renderer.root.findByType('details').findAllByType('p')[0].children.join('')).toBe('≈$200.00');
+    expect(renderer.root.findByType('details').findByType('summary').children.join('')).toContain('≈$200.00');
     expect(rendered_text(renderer)).toContain('Standard API prices · Not a bill');
     expect(renderer.root.findAllByProps({ className: 'weekly-model-estimate' })[0].findByType('strong').children.join('')).toBe('≈4M tokens / week');
     expect(rendered_text(renderer)).toContain('1.6M observed tokens');
@@ -454,13 +454,14 @@ describe('Codex weekly pace', () => {
         estimatedWeeklyValueUsd: 2469.12,
         observedTokens: 1_000_000,
         estimatedWeeklyTokens: 20_000_000,
-        astraEquivalentWeeklyTokens: 16_000_000,
-        modelEstimates: [{ model: 'gpt-6-astra', estimatedWeeklyTokens: 16_000_000, sampleTokens: 800_000, sampleUsedPct: 5 }],
+        astraEquivalentWeeklyTokens: 12_000_000,
+        solEquivalentWeeklyTokens: 48_000_000,
+        modelEstimates: [{ model: 'gpt-6.3-astra', estimatedWeeklyTokens: 16_000_000, sampleTokens: 800_000, sampleUsedPct: 5 }],
       },
     }, null, { usedPercent: 5, windowMinutes: 10_080, resetsAt: 1_787_961_600 });
-    expect(renderer.root.findByType('details').findAllByType('p')[0].children.join('')).toBe('≈$2,469.12');
+    expect(renderer.root.findByType('details').findByType('summary').children.join('')).toContain('≈$2,469.12');
     expect(renderer.root.findAllByProps({ className: 'weekly-model-estimate' })[0].findByType('strong').children.join('')).toBe('≈16M tokens / week');
-    expect(renderer.root.findAllByProps({ className: 'weekly-model-estimate' })[1].findByType('strong').children.join('')).toBe('≈80M tokens / week');
+    expect(renderer.root.findAllByProps({ className: 'weekly-model-estimate' })[1].findByType('strong').children.join('')).toBe('≈48M tokens / week');
     expect(rendered_text(renderer)).not.toContain('≈20M');
     expect(rendered_text(renderer)).toContain('$123.46 local');
     expect(rendered_text(renderer)).toContain('1M observed tokens');
@@ -504,8 +505,8 @@ describe('Codex weekly pace', () => {
     expect(rendered_text(renderer)).not.toContain('Last estimate');
     expect(rendered_text(renderer)).not.toContain('Weekly value unavailable');
     expect(rendered_text(renderer)).toContain('Community reference');
-    expect(rendered_text(renderer)).toContain('≈914.8M tokens / week');
-    expect(rendered_text(renderer)).toContain('≈4.6B tokens / week');
+    expect(rendered_text(renderer)).toContain('No matching sample');
+    expect(rendered_text(renderer)).not.toContain('tokens / week');
     expect(renderer.root.findByProps({ className: 'weekly-value-gauge-center' }).findByType('strong').children.join('')).toBe('60%');
     await unmount(renderer);
   });
@@ -618,7 +619,7 @@ describe('Codex weekly pace', () => {
     await unmount(renderer);
   });
 
-  it('keeps only the standard pace hint on a primary-slot weekly window', async () => {
+  it('uses the weekly forecast when no recent history exists on a primary-slot weekly window', async () => {
     const resetsAt = Math.floor(Date.now() / 1000) + 5 * 24 * 60 * 60;
     const renderer = await render_codex({
       quota: {
@@ -636,7 +637,7 @@ describe('Codex weekly pace', () => {
       resetsAt,
     });
 
-    expect(rendered_text(renderer)).toContain('At this pace');
+    expect(rendered_text(renderer)).toContain('Estimate: pace OK, resets first');
     expect(rendered_text(renderer)).not.toContain('Local pace:');
     expect(rendered_text(renderer)).not.toContain('% at reset');
     await unmount(renderer);

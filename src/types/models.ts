@@ -84,6 +84,7 @@ export interface CodexWeeklyValueEstimate {
   observedTokens: number;
   estimatedWeeklyTokens: number;
   astraEquivalentWeeklyTokens: number | null;
+  solEquivalentWeeklyTokens?: number | null;
   modelEstimates: CodexModelTokenEstimate[];
 }
 

@@ -526,8 +526,7 @@ dependencies = [
 [[package]]
 name = "ccstats"
 version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e4c8bb62aa16b6c519b16eb123e521f0e625d59f58002591d355f99a16921c4"
+source = "git+https://github.com/majiayu000/ccstats.git?rev=cdcf14d382e2199272156ff1f308f6e5c683d857#cdcf14d382e2199272156ff1f308f6e5c683d857"
 dependencies = [
  "agent-sessions",
  "base64 0.23.1",
@@ -3669,7 +3668,7 @@ dependencies = [
 
 [[package]]
 name = "quotabar"
-version = "0.7.5"
+version = "0.8.0"
 dependencies = [
  "base64 0.22.1",
  "ccstats",
