@@ -4,6 +4,7 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 ## Unreleased
 
+- Stop suggesting an account switch based on a quota window whose reported reset time has passed.
 - Hide the previous Codex week’s local value estimate at reset, even if the local and official snapshots still agree on the old window.
 
 ## 0.8.0 - 2026-12-12
