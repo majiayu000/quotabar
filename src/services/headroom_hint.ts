@@ -42,7 +42,11 @@ export function selectHeadroomHint(
   const headlines = summaries
     .filter((summary) => isFresh(summary, now))
     .map((summary) => providerHeadline(summary.id, windows))
-    .filter((window): window is QuotaWindowSummary => window !== undefined);
+    .filter((window): window is QuotaWindowSummary => window !== undefined)
+    // Check after ranking: don't substitute a less constrained sibling
+    // for the account's displayed headline while it awaits a new reading.
+    .filter((window) => window.resetAtMs == null
+      || (Number.isFinite(window.resetAtMs) && window.resetAtMs > now));
   const constrained = headlines.reduce<QuotaWindowSummary | undefined>((current, window) =>
     !current || window.usedPercent > current.usedPercent ? window : current, undefined);
   if (!constrained) return null;

@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import QuotaOverview from '../src/components/QuotaOverview';
 import { setLanguagePreference } from '../src/i18n';
@@ -40,6 +41,26 @@ describe('cross-provider headroom hint', () => {
     expect(selectHeadroomHint(summaries, relaxed, {}, NOW)).toBeNull();
     const forecasts = { [quotaWindowKey(claudeWeekly)]: { kind: 'before_reset' as const, exhaustAtMs: NOW + HOUR, resetAtMs: claudeWeekly.resetAtMs! } };
     expect(selectHeadroomHint(summaries, relaxed, forecasts, NOW)?.alternative).toBe(codexWeekly);
+  });
+
+  it('does not replace an expired headline with a less constrained sibling', () => {
+    const expired = { ...codexWeekly, resetAtMs: NOW };
+    const sibling = { ...codexWeekly, label: '5h', usedPercent: 10 };
+    const cursor: QuotaWindowSummary = { provider: 'cursor', providerLabel: 'Cursor', label: 'Usage', usedPercent: 42 };
+    const accounts = [...summaries, summary('cursor', 'Cursor')];
+    for (const order of [[expired, sibling], [sibling, expired]]) {
+      expect(selectHeadroomHint(accounts, [claudeWeekly, ...order, cursor], {}, NOW))
+        .toEqual({ constrained: claudeWeekly, alternative: cursor });
+    }
+  });
+
+  it('compares only current headline readings, with or without a reset time', () => {
+    for (const resetAtMs of [NOW - 1, NOW, NaN, Infinity]) {
+      expect(selectHeadroomHint(summaries, [{ ...claudeWeekly, resetAtMs }, codexWeekly], {}, NOW)).toBeNull();
+    }
+    for (const resetAtMs of [NOW + 1, undefined]) {
+      expect(selectHeadroomHint(summaries, [{ ...claudeWeekly, resetAtMs }, codexWeekly], {}, NOW)?.alternative).toBe(codexWeekly);
+    }
   });
 
   it('requires substantially more remaining on the other provider', () => {
@@ -84,6 +105,30 @@ describe('overview headroom copy', () => {
     const html = renderToStaticMarkup(<QuotaOverview {...props()} />);
     expect(html.match(/quota-headroom-hint/g)).toHaveLength(1);
     expect(html).toContain('Claude 7-day usage: 8% left. Codex still has 64% (resets ');
+  });
+
+  it.each(['claude', 'codex'])('withdraws the hint when %s reaches reset between reads', async (provider) => {
+    vi.useFakeTimers({ now: NOW });
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+    const initial = props();
+    const pending = initial.windows.map((window) => window.provider === provider ? { ...window, resetAtMs: NOW + 30_000 } : window);
+    let renderer: ReactTestRenderer | undefined;
+    try {
+      await act(async () => { renderer = create(<QuotaOverview {...initial} windows={pending} />); });
+      const hints = () => renderer!.root.findAllByProps({ className: 'quota-headroom-hint' });
+      expect(hints()).toHaveLength(1);
+      await act(async () => { vi.advanceTimersByTime(30_000); });
+      expect(hints()).toHaveLength(0);
+      expect(renderer!.root.findAllByProps({ role: 'progressbar' })).toHaveLength(2);
+      expect(initial.onRefresh).not.toHaveBeenCalled();
+
+      await act(async () => { renderer!.update(<QuotaOverview {...initial} />); });
+      expect(hints()).toHaveLength(1);
+    } finally {
+      await act(async () => renderer?.unmount());
+      vi.useRealTimers();
+    }
   });
 
   it('localizes the hint', () => {
