@@ -46,7 +46,15 @@ export function getAvailableResetCredits(
   resetCredits: CodexResetCredits | null,
 ): CodexResetCredit[] {
   if (!resetCredits?.connected || resetCredits.availableCount <= 0) return [];
+  const expiry = (credit: CodexResetCredit) => {
+    const timestamp = Date.parse(credit.expiresAt ?? '');
+    return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
+  };
   return resetCredits.credits
     .filter((credit) => credit.status === 'available')
-    .sort((a, b) => (a.expiresAt ?? '').localeCompare(b.expiresAt ?? ''));
+    .sort((a, b) => {
+      const left = expiry(a);
+      const right = expiry(b);
+      return left === right ? 0 : left - right;
+    });
 }
