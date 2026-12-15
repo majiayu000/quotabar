@@ -49,9 +49,11 @@ export function appendEvent(
   now: number = Date.now(),
   id: string = `${now}-${Math.random().toString(36).slice(2, 8)}`,
 ): AppEvent[] {
-  const duplicate = events.find(
-    (event) => renderText(event.text, 'en') === renderText(text, 'en') && now - Date.parse(event.time) < DEDUPE_WINDOW_MS,
-  );
+  const duplicate = events.find((event) => {
+    const elapsed = now - Date.parse(event.time);
+    return elapsed >= 0 && elapsed < DEDUPE_WINDOW_MS
+      && renderText(event.text, 'en') === renderText(text, 'en');
+  });
   if (duplicate) return events;
 
   return [
@@ -86,6 +88,12 @@ export function recordEvent(
 export function formatEventTime(time: string, now: number = Date.now()): string {
   const timestamp = Date.parse(time);
   if (!Number.isFinite(timestamp)) return '';
+  // A clock correction can leave a saved reading ahead of local time.
+  if (timestamp - now >= 60_000) {
+    return new Date(timestamp).toLocaleString(getLocale(), {
+      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+  }
   const diffMinutes = Math.floor((now - timestamp) / 60000);
   if (diffMinutes < 1) return t("now");
   if (diffMinutes < 60) return t("{p0}m ago", { p0: diffMinutes });

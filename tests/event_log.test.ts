@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { formatEventTime, getSavedEvents, recordEvent } from '../src/services/event_log';
+import { appendEvent, formatEventTime, getSavedEvents, recordEvent } from '../src/services/event_log';
 
 function installMemoryStorage(): Map<string, string> {
   const store = new Map<string, string>();
@@ -50,6 +50,16 @@ describe('event log', () => {
     }
     expect(events).toHaveLength(50);
     expect(events[0].text).toBe('event 59');
+  });
+
+  test('a clock correction does not make an older event current or suppress a new record', () => {
+    const future = NOW + 2 * 3_600_000;
+    const saved = appendEvent([], 'info', 'Report ready', future, 'saved');
+    const current = appendEvent(saved, 'info', 'Report ready', NOW, 'current');
+    expect(current.map(event => event.id)).toEqual(['current', 'saved']);
+    expect(appendEvent(current, 'info', 'Report ready', NOW + 60_000)).toBe(current);
+    expect(formatEventTime(saved[0].time, NOW)).not.toBe('now');
+    expect(formatEventTime(current[0].time, NOW)).toBe('now');
   });
 
   test('formats relative event times', () => {
