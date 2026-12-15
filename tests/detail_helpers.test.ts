@@ -37,6 +37,20 @@ describe('detail helpers', () => {
     ])).toBe('Codex Weekly limit: 9% remaining. Reset time unavailable; check the provider dashboard.');
   });
 
+  test('orders reset credits by instant across offsets, with unknown dates last', () => {
+    const credits = [
+      { status: 'available', title: 'Unknown' },
+      { status: 'available', title: 'Later', expiresAt: '2026-12-31T21:30:00Z' },
+      { status: 'available', title: 'First', expiresAt: '2027-01-01T00:15:00+08:00' },
+      { status: 'available', title: 'Same instant', expiresAt: '2026-12-31T16:15:00Z' },
+      { status: 'available', title: 'Missing', expiresAt: 'pending' },
+      { status: 'used', title: 'Used', expiresAt: '2026-11-30T10:00:00Z' },
+    ];
+    const result = getAvailableResetCredits({ connected: true, availableCount: 5, credits });
+    expect(result.map(credit => credit.title)).toEqual(['First', 'Same instant', 'Later', 'Unknown', 'Missing']);
+    expect(credits[0].title).toBe('Unknown');
+  });
+
   test('filters and sorts available reset credits only', () => {
     expect(getAvailableResetCredits({
       connected: true,
