@@ -6,6 +6,7 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 - Stop suggesting an account switch based on a quota window whose reported reset time has passed.
 - Hide the previous Codex week’s local value estimate at reset, even if the local and official snapshots still agree on the old window.
+- Account for GPT-6.3 Astra's 3× included usage when converting the Codex week into other models. In an Astra-heavy week the GPT-6.2 Sol estimate was about 3× too high (one real week: 14.2B → 4.8B tokens). Rows without a local sample now say they are converted, not measured.
 
 ## 0.8.0 - 2026-12-12
 

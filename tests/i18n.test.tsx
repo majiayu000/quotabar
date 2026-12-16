@@ -159,7 +159,7 @@ describe('live bilingual rendering', () => {
     expect(rows().map((row) => row.findByType('span').children.join(''))).toEqual(['GPT-6.3 Astra', 'GPT-6.2 Sol']);
     expect(rows()[0].findByType('strong').children.join('')).toBe(isLocal ? '≈900M tokens / week' : '—');
     expect(rows()[1].findByType('strong').children.join('')).toBe(isLocal ? '≈3.6B tokens / week' : '—');
-    expect(JSON.stringify(renderer!.toJSON())).toContain(isLocal ? 'Standard API price equivalent' : 'Community reference');
+    expect(JSON.stringify(renderer!.toJSON())).toContain(isLocal ? 'API price and quota rate · not measured' : 'Community reference');
     for (const unwanted of ['codex-auto-review', 'gpt-5.6-luna', 'If only', 'Insufficient sample']) {
       expect(JSON.stringify(renderer!.toJSON())).not.toContain(unwanted);
     }
@@ -169,7 +169,7 @@ describe('live bilingual rendering', () => {
     expect(rows()[0].findByType('strong').children.join('')).toBe(isLocal ? '≈9亿 Token / 周' : '—');
     expect(rows()[1].findByType('strong').children.join('')).toBe(isLocal ? '≈36亿 Token / 周' : '—');
     const chinese = JSON.stringify(renderer!.toJSON());
-    expect(chinese).toContain(isLocal ? '按标准 API 单价折算' : '社区参考');
+    expect(chinese).toContain(isLocal ? '按 API 单价和额度倍率推算，未实测' : '社区参考');
     expect(chinese).not.toContain('样本不足');
     expect(chinese).not.toContain('若全用');
     if (!isLocal) {
