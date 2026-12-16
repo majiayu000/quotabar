@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterAll, afterEach, beforeAll, describe, expect, it, test, vi } from 'vitest';
-import CostSummarySection, { formatCostCompleteness, formatCostFreshness } from '../src/components/CostSummarySection';
+import CostSummarySection, { formatCostCompleteness, formatCostFreshness, mergeCostOverviews } from '../src/components/CostSummarySection';
 import { backend } from '../src/services/backend';
 import type { CostOverview, CostRangeSummary } from '../src/types/models';
 
@@ -48,6 +48,27 @@ describe('formatCostCompleteness', () => {
     expect(formatCostCompleteness(overview([range()]))).toBe('');
   });
 
+  test('counts a shared scan once and keeps per-range skips', () => {
+    const data = overview(['today', 'week', 'month'].map((period, index) =>
+      range({ range: period, parseErrorEntries: 2, skippedEntries: index }),
+    ));
+    expect(formatCostCompleteness(data)).toBe('3 skipped · 2 parse errors');
+    expect(formatCostCompleteness(overview([]))).toBe('');
+  });
+
+  test('keeps errors from each source even when some period counters are missing', () => {
+    const a = overview([range({ parseErrorEntries: 1 }), range({ range: 'week', parseErrorEntries: undefined })]);
+    const b = { ...overview([
+      range({ parseErrorEntries: undefined }),
+      range({ range: 'week', parseErrorEntries: 2, validEntries: 0, cost: 0, costUsd: 0 }),
+    ]), source: 'codex' };
+    for (const sources of [[a, b], [b, a]]) {
+      const merged = mergeCostOverviews(sources);
+      expect(formatCostCompleteness(merged)).toBe('3 parse errors');
+      expect(merged.ranges.map((item) => item.parseErrorEntries)).toEqual([3, 3]);
+    }
+  });
+
   test('names skipped and parse-error counts', () => {
     expect(formatCostCompleteness(overview([
       range({ skippedEntries: 3, parseErrorEntries: 2, costKind: 'estimated_proxy' }),
@@ -84,6 +105,29 @@ afterAll(() => {
 });
 
 describe('CostSummarySection completeness footer', () => {
+  it('adds provider scan errors without tripling them across Today, Week and Month', async () => {
+    vi.spyOn(backend, 'getCostDaily').mockImplementation(async (source) => ({
+      source, currency: 'USD', generatedAt: '2026-08-24T08:00:00Z', cached: false, days: [],
+    }));
+    vi.spyOn(backend, 'getCostOverview').mockImplementation(async (source) => ({
+      ...overview(['today', 'week', 'month'].map((period) => range({
+        range: period,
+        parseErrorEntries: { claude: 1, codex: 2, cursor: 0 }[source],
+      }))),
+      source,
+    }));
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(CostSummarySection, {
+        source: ['claude', 'codex', 'cursor'], autoRefreshIntervalMs: 0, showTrend: false,
+      }));
+    });
+    const markup = JSON.stringify(renderer.toJSON());
+    await act(async () => renderer.unmount());
+    expect(markup).toContain('3 parse errors');
+    expect(markup).not.toContain('9 parse errors');
+  });
+
   it('shows skipped and parse-error counts in the cost footer', async () => {
     vi.spyOn(backend, 'getCostOverview').mockResolvedValue(overview([
       range({ skippedEntries: 4, parseErrorEntries: 1, costKind: 'estimated_proxy' }),

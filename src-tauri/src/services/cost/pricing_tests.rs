@@ -156,6 +156,10 @@ fn isolated_model_pricing_fixture() {
     let daily = build_cost_daily("codex".into(), 1, None, None, true).unwrap();
     assert!((daily.days[0].cost_usd.unwrap() - expected).abs() < 1e-9);
 
+    if !live {
+        check_local_day_rollover(overview, daily);
+    }
+
     let claude_project = root.join(".claude/projects/fable-fixture");
     std::fs::create_dir_all(&claude_project).unwrap();
     let event = serde_json::json!({
@@ -187,4 +191,50 @@ fn isolated_model_pricing_fixture() {
     })
     .unwrap_err();
     assert!(error.to_string().contains("malformed"));
+}
+
+// This runs only in the isolated synthetic pricing process: the cache writes
+// and cold-start simulation must not touch the user's normal cache.
+#[cfg(unix)]
+fn check_local_day_rollover(mut overview: CostOverview, mut daily: CostDailySeries) {
+    let date = daily.days.last().unwrap().date.clone();
+    let previous = date
+        .parse::<NaiveDate>()
+        .unwrap()
+        .pred_opt()
+        .unwrap()
+        .to_string();
+    let overview_key = disk::versioned_key(&["codex", "USD", "local"]);
+    let daily_key = disk::versioned_key(&["daily", "codex", "1", "USD", "local"]);
+    let read = || {
+        let totals = build_cost_overview("codex".into(), None, None, false).unwrap();
+        let trend = build_cost_daily("codex".into(), 1, None, None, false).unwrap();
+        (
+            totals.cached,
+            trend.cached,
+            totals.ranges[0].since.clone(),
+            trend.days[0].date.clone(),
+        )
+    };
+    assert_eq!(read(), (true, true, Some(date.clone()), date.clone()));
+
+    // A report saved just before midnight can have a fresh timestamp even
+    // when its labels were computed for the previous local day.
+    overview.ranges[0].since = Some(previous.clone());
+    overview.ranges[0].until = Some(previous.clone());
+    daily.days[0].date = previous;
+    for cold_start in [false, true] {
+        set_cached_overview(overview_key.clone(), overview.clone()).unwrap();
+        set_cached_daily(daily_key.clone(), daily.clone()).unwrap();
+        if cold_start {
+            COST_CACHE.lock().unwrap().clear();
+            DAILY_CACHE.lock().unwrap().clear();
+        }
+        assert_eq!(
+            read(),
+            (false, false, Some(date.clone()), date.clone()),
+            "cold_start={cold_start}"
+        );
+        assert_eq!(read(), (true, true, Some(date.clone()), date.clone()));
+    }
 }

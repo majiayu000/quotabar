@@ -151,10 +151,12 @@ fn build_cost_daily(
     ]);
 
     if !force {
-        if let Some(cached) = get_cached_daily(&cache_key)? {
-            return Ok(cached);
-        }
-        if let Some(series) = load_daily_snapshot(&cache_key) {
+        // TTL alone cannot tell whether the rolling series still ends today.
+        let today = Local::now().date_naive().to_string();
+        if let Some(series) = get_cached_daily(&cache_key)?
+            .or_else(|| load_daily_snapshot(&cache_key))
+            .filter(|series| series.days.last().is_some_and(|day| day.date == today))
+        {
             return Ok(series);
         }
     }
@@ -362,10 +364,23 @@ fn build_cost_overview(
     ]);
 
     if !force {
-        if let Some(cached) = get_cached_overview(&cache_key)? {
-            return Ok(cached);
-        }
-        if let Some(overview) = load_overview_snapshot(&cache_key) {
+        // The app requests local time. Do not compare a named SDK timezone
+        // against the host calendar or infer the range from the save time.
+        let local = timezone
+            .as_deref()
+            .is_none_or(|tz| tz.eq_ignore_ascii_case("local"));
+        let today = Local::now().date_naive().to_string();
+        if let Some(overview) = get_cached_overview(&cache_key)?
+            .or_else(|| load_overview_snapshot(&cache_key))
+            .filter(|overview| {
+                !local
+                    || overview.ranges.iter().any(|range| {
+                        range.range == "today"
+                            && range.since.as_deref() == Some(today.as_str())
+                            && range.until.as_deref() == Some(today.as_str())
+                    })
+            })
+        {
             return Ok(overview);
         }
     }
