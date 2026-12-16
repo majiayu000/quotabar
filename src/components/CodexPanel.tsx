@@ -667,7 +667,7 @@ export default function CodexPanel({
                           <small>{tokens == null
                             ? t("No matching sample")
                             : usesCommunityCapacity ? t("Community reference")
-                            : samplePct == null ? t("Standard API price equivalent")
+                            : samplePct == null ? t("API price and quota rate · not measured")
                             : t("Local sample · {pct}% of quota", { pct: Number(samplePct.toFixed(1)) })}</small>
                         </div>
                       ))}
@@ -705,7 +705,7 @@ export default function CodexPanel({
                         <p>{t("Based on {p0}% remaining · {p1} local", { p0: remainingPercent(displayedWeeklyValueEstimate.usedPct), p1: USD_FORMAT().format(displayedWeeklyValueEstimate.observedCostUsd) })}</p>
                         <p>{t("Standard API prices · Not a bill")}</p>
                         <p>{t("Each model is priced separately using local input, cache, output and context lengths.")}</p>
-                        <p>{t("Standard speed on eligible plans includes about 3× as much Astra 6.3 usage as 6.2. Local samples already reflect actual consumption.")}</p>
+                        <p>{t("Standard speed on eligible plans includes about 3× as much GPT-6.3 Astra usage as GPT-6.2 Astra; conversions account for it. Local samples already reflect actual consumption.")}</p>
                         <p>{valueIsLastEstimate
                           ? t("{p0} observed tokens · Not an official allowance · snapshot not refreshed", { p0: COMPACT_TOKEN_FORMAT().format(displayedWeeklyValueEstimate.observedTokens) })
                           : t("{p0} observed tokens · Not an official allowance", { p0: COMPACT_TOKEN_FORMAT().format(displayedWeeklyValueEstimate.observedTokens) })}</p>
