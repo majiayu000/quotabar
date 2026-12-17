@@ -174,85 +174,140 @@ describe('interface size settings row', () => {
 });
 
 describe('monthly budget settings', () => {
-  const key = 'claude-quota-monthly-budgets';
+  const legacyKey = 'claude-quota-monthly-budgets';
+  const key = (source: string) => `${legacyKey}:v2:${source}`;
   const events = new EventTarget();
+  const stored = new Map<string, string>();
   let renderer: ReactTestRenderer;
-  let stored: string | null;
-  const getItem = vi.fn((name: string) => name === key ? stored : null);
-  const setItem = vi.fn((name: string, value: string) => { if (name === key) stored = value; });
-  const budget = (provider: string) => renderer.root.findByProps({
+  const getItem = vi.fn((name: string) => stored.get(name) ?? null);
+  const setItem = vi.fn((name: string, value: string) => { stored.set(name, value); });
+  const budget = (provider: string, from = renderer) => from.root.findByProps({
     'aria-label': provider + ' monthly budget in USD',
   });
   const sync = async (name: string | null) => act(async () => {
     events.dispatchEvent(Object.assign(new Event('storage'), { key: name }));
   });
+  const edit = async (provider: string, value: string) =>
+    act(async () => budget(provider).props.onChange({ target: { value } }));
+  const mount = async () => {
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = create(<StrictMode><SettingsView {...settingsProps()} /></StrictMode>);
+    });
+    return view;
+  };
 
   beforeEach(async () => {
     getItem.mockReset();
-    stored = JSON.stringify({ claude: 40 });
+    setItem.mockReset();
+    stored.clear();
+    stored.set(legacyKey, JSON.stringify({ claude: 40 }));
     vi.stubGlobal('localStorage', { getItem, setItem });
     vi.stubGlobal('window', events);
-    await act(async () => {
-      renderer = create(<StrictMode><SettingsView {...settingsProps()} /></StrictMode>);
-    });
+    renderer = await mount();
     getItem.mockClear();
     setItem.mockClear();
   });
 
   afterEach(async () => {
+    getItem.mockReset();
+    stored.clear();
+    await sync(null);
     await act(async () => renderer.unmount());
     vi.unstubAllGlobals();
   });
 
-  it('syncs edits from another window and clear once without echoing storage events', async () => {
-    stored = JSON.stringify({ claude: 60 });
+  it('syncs legacy and provider updates and clear without echoing storage events', async () => {
+    stored.set(legacyKey, JSON.stringify({ claude: 60 }));
     await sync('other-setting');
     expect(budget('Claude').props.value).toBe(40);
-    await sync(key);
+    await sync(legacyKey);
     expect(budget('Claude').props.value).toBe(60);
-    expect(getItem.mock.calls.filter(([name]) => name === key)).toHaveLength(1);
-    stored = null;
+    stored.set(key('claude'), '42');
+    await sync(key('claude'));
+    expect(budget('Claude').props.value).toBe(42);
+    stored.clear();
     await sync(null);
     expect(budget('Claude').props.value).toBe('');
     expect(setItem).not.toHaveBeenCalled();
     await act(async () => renderer.update(<></>));
     getItem.mockClear();
-    await sync(key);
+    await sync(legacyKey);
     expect(getItem).not.toHaveBeenCalled();
   });
 
-  it('preserves mounted budgets through failed sync and edit reads, then recovers', async () => {
+  it('cannot erase a newer external provider when its reads fail', async () => {
     const failure = vi.fn();
     const unsubscribe = subscribeStorageReadFailures(failure);
-    failure.mockClear(); // Ignore any read notice queued before this edit.
+    failure.mockClear();
     try {
+      stored.set(key('cursor'), '18');
       getItem.mockImplementation((name) => {
-        if (name === key) throw new Error('temporarily unavailable');
-        return null;
+        if (name === key('cursor')) throw new Error('temporarily unavailable');
+        return stored.get(name) ?? null;
       });
-      await sync(key);
+      await sync(key('cursor'));
+      expect(budget('Cursor').props.value).toBe('');
+      await edit('Codex', '25');
+      expect(setItem.mock.calls).toEqual([[key('codex'), '25']]);
+      expect(stored.get(key('cursor'))).toBe('18');
       expect(budget('Claude').props.value).toBe(40);
-      await act(async () => budget('Codex').props.onChange({ target: { value: '25' } }));
-      expect(JSON.parse(stored!)).toEqual({ claude: 40, codex: 25 });
-      expect(failure).toHaveBeenCalledTimes(2);
-      expect(setItem).toHaveBeenCalledTimes(1);
+      expect(budget('Codex').props.value).toBe(25);
+      expect(failure).toHaveBeenCalled();
       getItem.mockReset();
-      stored = JSON.stringify({ cursor: 12 });
-      await sync(key);
-      expect(budget('Claude').props.value).toBe('');
-      expect(budget('Cursor').props.value).toBe(12);
+      await sync(key('cursor'));
+      expect(budget('Cursor').props.value).toBe(18);
     } finally {
       unsubscribe();
     }
   });
 
-  it('keeps changes to other providers even before the storage event arrives', async () => {
-    stored = JSON.stringify({ claude: 75, cursor: 10 });
-    await act(async () => budget('Codex').props.onChange({ target: { value: '20' } }));
-    expect(JSON.parse(stored!)).toEqual({ claude: 75, codex: 20, cursor: 10 });
-    expect(budget('Claude').props.value).toBe(75);
-    await act(async () => budget('Claude').props.onChange({ target: { value: '' } }));
-    expect(JSON.parse(stored!)).toEqual({ codex: 20, cursor: 10 });
-    expect(setItem).toHaveBeenCalledTimes(2);
+  it('does not erase an independently interleaved provider write', async () => {
+    setItem.mockImplementationOnce((name, value) => {
+      // A different WebView completes its write before this write takes effect.
+      stored.set(key('cursor'), '18');
+      stored.set(name, value);
+    });
+    await edit('Codex', '25');
+    expect(stored.get(key('cursor'))).toBe('18');
+    expect(stored.get(key('codex'))).toBe('25');
+    expect(setItem.mock.calls).toEqual([[key('codex'), '25']]);
+    expect(budget('Cursor').props.value).toBe(18);
+  });
+
+  it('keeps only the failed provider in a session overlay across successful unrelated edits and remount', async () => {
+    setItem.mockImplementationOnce(() => { throw new Error('temporarily read-only'); });
+    await edit('Codex', '14');
+    expect(budget('Codex').props.value).toBe(14);
+    expect(stored.has(key('codex'))).toBe(false);
+    stored.set(key('cursor'), '18');
+    await edit('Claude', '75');
+    expect(budget('Codex').props.value).toBe(14);
+    expect(budget('Cursor').props.value).toBe(18);
+    expect(stored.has(key('codex'))).toBe(false);
+    await act(async () => renderer.unmount());
+    renderer = await mount();
+    expect(budget('Codex').props.value).toBe(14);
+    stored.set(key('codex'), '32');
+    await sync(key('codex'));
+    expect(budget('Codex').props.value).toBe(32);
+    await edit('Claude', '78');
+    expect(stored.get(key('cursor'))).toBe('18');
+    expect(stored.get(key('codex'))).toBe('32');
+  });
+
+  it('keeps a cleared legacy amount absent after remount and notifies other mounted views', async () => {
+    const second = await mount();
+    try {
+      await edit('Claude', '');
+      expect(budget('Claude', second).props.value).toBe('');
+      expect(stored.get(key('claude'))).toBe('null');
+      expect(stored.get(legacyKey)).toBe(JSON.stringify({ claude: 40 }));
+      await act(async () => renderer.unmount());
+      renderer = await mount();
+      expect(budget('Claude').props.value).toBe('');
+    } finally {
+      await act(async () => second.unmount());
+    }
   });
 });

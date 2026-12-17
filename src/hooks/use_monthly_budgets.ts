@@ -1,36 +1,48 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   getSavedMonthlyBudgets,
-  MONTHLY_BUDGETS_STORAGE_KEY,
-  readMonthlyBudgets,
-  saveMonthlyBudgets,
-  type MonthlyBudgets,
+  isMonthlyBudgetStorageKey,
+  MONTHLY_BUDGETS_UPDATED,
+  refreshMonthlyBudgets,
+  saveMonthlyBudget,
 } from '../services/budget';
 import type { CostSource } from '../types/models';
 
 /** The tray and workspace can both keep Settings or a cost panel mounted. */
 export function useMonthlyBudgets() {
-  const [budgets, setBudgets] = useState<MonthlyBudgets>(getSavedMonthlyBudgets);
+  const [budgets, setBudgets] = useState(getSavedMonthlyBudgets);
+  const current = useRef(budgets);
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const sync = (event: StorageEvent) => {
-      if (event.key === MONTHLY_BUDGETS_STORAGE_KEY || event.key === null) {
-        const latest = readMonthlyBudgets();
-        if (latest !== null) setBudgets(latest);
-      }
+      if (!isMonthlyBudgetStorageKey(event.key)) return;
+      current.current = refreshMonthlyBudgets(current.current, event.key);
+      setBudgets(current.current);
+    };
+    const local = (event: Event) => {
+      const { detail } = event as CustomEvent<{ source: CostSource; value: number | null }>;
+      current.current = refreshMonthlyBudgets(current.current, undefined, detail);
+      setBudgets(current.current);
     };
     window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
+    window.addEventListener(MONTHLY_BUDGETS_UPDATED, local);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener(MONTHLY_BUDGETS_UPDATED, local);
+    };
   }, []);
 
   function updateBudget(source: CostSource, raw: string) {
-    // Another window may have saved a different provider before its event arrives.
-    const next = { ...(readMonthlyBudgets() ?? budgets) };
-    const value = Number(raw);
-    if (!raw.trim() || !Number.isFinite(value) || value <= 0) delete next[source];
-    else next[source] = value;
-    setBudgets(next);
-    saveMonthlyBudgets(next);
+    const amount = Number(raw);
+    const value = !raw.trim() || !Number.isFinite(amount) || amount <= 0 ? null : amount;
+    saveMonthlyBudget(source, value);
+    const detail = { source, value };
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(MONTHLY_BUDGETS_UPDATED, { detail }));
+    } else {
+      current.current = refreshMonthlyBudgets(current.current, undefined, detail);
+      setBudgets(current.current);
+    }
   }
 
   return [budgets, updateBudget] as const;
