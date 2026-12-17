@@ -112,9 +112,10 @@ export function forecastQuotaExhaustion(
 ): QuotaForecast | null {
   const last = samples?.[samples.length - 1];
   if (!samples || !last) return null;
-  if (now - last.at > FORECAST_MAX_SAMPLE_AGE_MS) return null;
+  if (last.at > now || now - last.at > FORECAST_MAX_SAMPLE_AGE_MS) return null;
   if (last.usedPercent >= 100 || last.resetAtMs <= now) return null;
-  const recent = samples.filter((sample) => last.at - sample.at <= FORECAST_LOOKBACK_MS);
+  // A reading can leave the rolling hour between polls, before the newest one goes stale.
+  const recent = samples.filter((sample) => now - sample.at <= FORECAST_LOOKBACK_MS);
   if (recent.length < FORECAST_MIN_SAMPLES) return null;
   if (last.at - recent[0].at < FORECAST_MIN_SPAN_MS) return null;
   const rate = burnRatePerMs(recent);
