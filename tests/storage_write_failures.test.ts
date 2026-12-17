@@ -12,7 +12,6 @@ import {
   saveSettingsExpanded,
   saveTheme,
 } from '../src/services/app_state';
-import { getSavedMonthlyBudgets, saveMonthlyBudgets } from '../src/services/budget';
 import { getSavedEvents, recordEvent } from '../src/services/event_log';
 import {
   getSavedNotificationSettings,
@@ -200,14 +199,6 @@ const switcherVisibility = {
 };
 
 const userSettingCases: UserSettingCase[] = [
-  {
-    name: 'monthly budgets',
-    key: 'claude-quota-monthly-budgets',
-    serialized: JSON.stringify({ claude: 50 }),
-    save: () => saveMonthlyBudgets({ claude: 50 }),
-    read: getSavedMonthlyBudgets,
-    expectedRead: { claude: 50 },
-  },
   {
     name: 'notification settings',
     key: 'claude-quota-notifications',

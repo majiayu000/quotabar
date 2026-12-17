@@ -2,7 +2,8 @@ import { localizeLabel, getLocale, t } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { backend } from '../services/backend';
-import { getBudgetForSources, getSavedMonthlyBudgets } from '../services/budget';
+import { getBudgetForSources } from '../services/budget';
+import { useMonthlyBudgets } from '../hooks/use_monthly_budgets';
 import type { CostDailyPoint, CostDailySeries, CostOverview, CostRangeSummary, CostSource } from '../types/models';
 import { getProgressStyle } from '../utils/quota_format';
 import { useLatestRequestGeneration } from '../hooks/use_latest_request_generation';
@@ -374,12 +375,8 @@ export default function CostSummarySection({
   const primaryRange = useMemo(() => pickPrimaryRange(overview), [overview]);
   const topModels = primaryRange?.models.slice(0, 3) ?? [];
 
-  // Budgets are edited in Settings, which unmounts this component, so a
-  // read-on-mount snapshot stays in sync.
-  const monthlyBudget = useMemo(() => {
-    const sources = Array.isArray(source) ? source : [source];
-    return getBudgetForSources(getSavedMonthlyBudgets(), sources);
-  }, [sourceKey]);
+  const [budgets] = useMonthlyBudgets();
+  const monthlyBudget = getBudgetForSources(budgets, Array.isArray(source) ? source : [source]);
   const monthRange = overview?.ranges.find((range) => range.range === 'month') ?? null;
   const monthCost = monthRange ? monthRange.costUsd ?? monthRange.cost : null;
   const budgetPercent = monthlyBudget != null && monthCost != null
