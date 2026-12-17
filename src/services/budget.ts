@@ -5,10 +5,11 @@ export type MonthlyBudgets = Partial<Record<CostSource, number>>;
 
 export const BUDGET_SOURCES: CostSource[] = ['claude', 'codex', 'cursor'];
 
-const STORAGE_KEY = 'claude-quota-monthly-budgets';
+export const MONTHLY_BUDGETS_STORAGE_KEY = 'claude-quota-monthly-budgets';
 
-export function getSavedMonthlyBudgets(): MonthlyBudgets {
-  const result = readStorageValue(STORAGE_KEY, (raw) => {
+/** Missing means intentionally cleared; a failed read must not erase mounted amounts. */
+export function readMonthlyBudgets(): MonthlyBudgets | null {
+  const result = readStorageValue(MONTHLY_BUDGETS_STORAGE_KEY, (raw) => {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error('Invalid saved budgets');
@@ -24,11 +25,16 @@ export function getSavedMonthlyBudgets(): MonthlyBudgets {
     }
     return budgets;
   }, { notifyUser: true });
+  if (result.status === 'failure') return null;
   return result.status === 'value' ? result.value : {};
 }
 
+export function getSavedMonthlyBudgets(): MonthlyBudgets {
+  return readMonthlyBudgets() ?? {};
+}
+
 export function saveMonthlyBudgets(budgets: MonthlyBudgets): boolean {
-  return writeStorageItem(STORAGE_KEY, JSON.stringify(budgets), {
+  return writeStorageItem(MONTHLY_BUDGETS_STORAGE_KEY, JSON.stringify(budgets), {
     preserveSessionValue: true,
     notifyUser: true,
   });

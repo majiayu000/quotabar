@@ -1,7 +1,8 @@
-import { createElement } from 'react';
+import { createElement, StrictMode } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsView from '../src/components/SettingsView';
+import { subscribeStorageReadFailures } from '../src/services/storage';
 import {
   AUTOSTART_STATUS_FAILURE_MESSAGE,
   AUTOSTART_UPDATE_FAILURE_MESSAGE,
@@ -169,5 +170,89 @@ describe('interface size settings row', () => {
     await act(async () => renderer.update(createElement(SettingsView, settingsProps({ uiScaleBusy: true }))));
     expect(renderer.root.findByProps({ 'aria-label': 'Interface size' }).props.disabled).toBe(true);
     await act(async () => renderer.unmount());
+  });
+});
+
+describe('monthly budget settings', () => {
+  const key = 'claude-quota-monthly-budgets';
+  const events = new EventTarget();
+  let renderer: ReactTestRenderer;
+  let stored: string | null;
+  const getItem = vi.fn((name: string) => name === key ? stored : null);
+  const setItem = vi.fn((name: string, value: string) => { if (name === key) stored = value; });
+  const budget = (provider: string) => renderer.root.findByProps({
+    'aria-label': provider + ' monthly budget in USD',
+  });
+  const sync = async (name: string | null) => act(async () => {
+    events.dispatchEvent(Object.assign(new Event('storage'), { key: name }));
+  });
+
+  beforeEach(async () => {
+    getItem.mockReset();
+    stored = JSON.stringify({ claude: 40 });
+    vi.stubGlobal('localStorage', { getItem, setItem });
+    vi.stubGlobal('window', events);
+    await act(async () => {
+      renderer = create(<StrictMode><SettingsView {...settingsProps()} /></StrictMode>);
+    });
+    getItem.mockClear();
+    setItem.mockClear();
+  });
+
+  afterEach(async () => {
+    await act(async () => renderer.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it('syncs edits from another window and clear once without echoing storage events', async () => {
+    stored = JSON.stringify({ claude: 60 });
+    await sync('other-setting');
+    expect(budget('Claude').props.value).toBe(40);
+    await sync(key);
+    expect(budget('Claude').props.value).toBe(60);
+    expect(getItem.mock.calls.filter(([name]) => name === key)).toHaveLength(1);
+    stored = null;
+    await sync(null);
+    expect(budget('Claude').props.value).toBe('');
+    expect(setItem).not.toHaveBeenCalled();
+    await act(async () => renderer.update(<></>));
+    getItem.mockClear();
+    await sync(key);
+    expect(getItem).not.toHaveBeenCalled();
+  });
+
+  it('preserves mounted budgets through failed sync and edit reads, then recovers', async () => {
+    const failure = vi.fn();
+    const unsubscribe = subscribeStorageReadFailures(failure);
+    failure.mockClear(); // Ignore any read notice queued before this edit.
+    try {
+      getItem.mockImplementation((name) => {
+        if (name === key) throw new Error('temporarily unavailable');
+        return null;
+      });
+      await sync(key);
+      expect(budget('Claude').props.value).toBe(40);
+      await act(async () => budget('Codex').props.onChange({ target: { value: '25' } }));
+      expect(JSON.parse(stored!)).toEqual({ claude: 40, codex: 25 });
+      expect(failure).toHaveBeenCalledTimes(2);
+      expect(setItem).toHaveBeenCalledTimes(1);
+      getItem.mockReset();
+      stored = JSON.stringify({ cursor: 12 });
+      await sync(key);
+      expect(budget('Claude').props.value).toBe('');
+      expect(budget('Cursor').props.value).toBe(12);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('keeps changes to other providers even before the storage event arrives', async () => {
+    stored = JSON.stringify({ claude: 75, cursor: 10 });
+    await act(async () => budget('Codex').props.onChange({ target: { value: '20' } }));
+    expect(JSON.parse(stored!)).toEqual({ claude: 75, codex: 20, cursor: 10 });
+    expect(budget('Claude').props.value).toBe(75);
+    await act(async () => budget('Claude').props.onChange({ target: { value: '' } }));
+    expect(JSON.parse(stored!)).toEqual({ codex: 20, cursor: 10 });
+    expect(setItem).toHaveBeenCalledTimes(2);
   });
 });

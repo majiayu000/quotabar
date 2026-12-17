@@ -80,13 +80,16 @@ export function formatPaceText(
 
   const windowMs = windowMinutes * 60000;
   const elapsedMs = windowMs - msToReset;
-  if (elapsedMs <= 0) return null;
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return null;
 
-  const msToFull = (elapsedMs / usedPercent) * (100 - usedPercent);
-  if (msToFull < msToReset) {
+  // Compare in percentage space: computing a duration first can turn an
+  // exact tie at reset into a spurious early exhaustion warning.
+  const elapsedPercent = (elapsedMs * 100) / windowMs;
+  if (usedPercent > elapsedPercent) {
+    const msToFull = (elapsedMs / usedPercent) * (100 - usedPercent);
     return t("At this pace, quota runs out in about {p0}", { p0: formatShortDuration(msToFull) });
   }
-  const projectedPercent = Math.min(99, Math.round(usedPercent + (usedPercent / elapsedMs) * msToReset));
+  const projectedPercent = Math.round((usedPercent * windowMs) / elapsedMs);
   return t("At this pace, about {p0}% will remain at reset", { p0: 100 - projectedPercent });
 }
 
