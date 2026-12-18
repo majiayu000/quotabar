@@ -104,7 +104,7 @@ function burnRatePerMs(samples: readonly QuotaSample[]): number {
 /**
  * Projects when the window reaches 100% used at the recent burn rate.
  * Returns null without enough recent signal, a non-positive slope, stale
- * readings, a passed reset, or an already exhausted window.
+ * readings, a passed reset or estimate, or an already exhausted window.
  */
 export function forecastQuotaExhaustion(
   samples: readonly QuotaSample[] | undefined,
@@ -121,7 +121,8 @@ export function forecastQuotaExhaustion(
   const rate = burnRatePerMs(recent);
   if (!(rate > 0)) return null;
   const exhaustAtMs = last.at + (100 - last.usedPercent) / rate;
-  if (!Number.isFinite(exhaustAtMs)) return null;
+  // Past projections are not observations of actual exhaustion.
+  if (!Number.isFinite(exhaustAtMs) || exhaustAtMs <= now) return null;
   return exhaustAtMs < last.resetAtMs
     ? { kind: 'before_reset', exhaustAtMs, resetAtMs: last.resetAtMs }
     : { kind: 'after_reset', resetAtMs: last.resetAtMs };
