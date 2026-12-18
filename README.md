@@ -20,7 +20,9 @@ QuotaBar can track its quota.
 
 1. Download the installer for your OS and CPU from
    [the latest release](https://github.com/majiayu000/quotabar/releases/latest).
-   Normal use does not require Node.js or Rust.
+   Normal use does not require Node.js or Rust. On macOS you can install the
+   same signed, notarized app with Homebrew instead:
+   `brew install --cask majiayu000/tap/quotabar`.
 2. Open QuotaBar and click its tray icon. Sign in through your provider's own
    application/CLI, then use **Check connection**. QuotaBar reads existing
    sign-ins and delegates expired Grok session renewal to the installed Grok
@@ -284,6 +286,11 @@ macOS:
 
 - Download the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`).
 - Open the disk image, copy QuotaBar to Applications, then open QuotaBar.
+- Or install it with Homebrew: `brew install --cask majiayu000/tap/quotabar`.
+  Update with `brew upgrade --cask quotabar`. The cask in
+  [majiayu000/homebrew-tap](https://github.com/majiayu000/homebrew-tap) is
+  bumped after each release; `brew info --cask majiayu000/tap/quotabar` shows
+  the version it installs.
 - Click its menu bar icon. Use **Check connection** after provider sign-in;
   open **Usage analysis** for the desktop workspace, which stays closed at launch.
 
