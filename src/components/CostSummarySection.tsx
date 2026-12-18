@@ -156,9 +156,16 @@ function formatCostNote(range: CostRangeSummary | null): string {
   return t("{p0} tokens", { p0: formatCompactNumber(range.tokens.totalTokens) });
 }
 
+// ccstats scans a source once and copies its parse-error count to every
+// period. Missing counters need not hide the count on a different period.
+// Skipped entries, by contrast, are computed separately for each range.
+function batchParseErrors(overview: CostOverview): number {
+  return overview.ranges.reduce((max, range) => Math.max(max, range.parseErrorEntries ?? 0), 0);
+}
+
 export function formatCostCompleteness(overview: CostOverview): string {
   const skipped = overview.ranges.reduce((total, range) => total + (range.skippedEntries ?? 0), 0);
-  const parseErrors = overview.ranges.reduce((total, range) => total + (range.parseErrorEntries ?? 0), 0);
+  const parseErrors = batchParseErrors(overview);
   const parts: string[] = [];
   if (skipped > 0) parts.push(t("{p0} skipped", { p0: skipped }));
   if (parseErrors > 0) parts.push(t("{p0} parse errors", { p0: parseErrors }));
@@ -240,6 +247,7 @@ export const MERGED_COST_DISPLAY_NAME = 'Claude, Codex, Cursor';
 export function mergeCostOverviews(overviews: CostOverview[]): CostOverview {
   if (overviews.length === 1) return overviews[0];
 
+  const parseErrorEntries = overviews.reduce((total, overview) => total + batchParseErrors(overview), 0);
   const rangeOrder = overviews[0]?.ranges.map((range) => range.range) ?? [];
   const ranges = rangeOrder.map((rangeName) => {
     const matching = overviews
@@ -272,7 +280,7 @@ export function mergeCostOverviews(overviews: CostOverview[]): CostOverview {
       models: Array.from(modelMap.values()).sort((left, right) => (right.costUsd ?? right.cost ?? 0) - (left.costUsd ?? left.cost ?? 0)),
       validEntries: matching.reduce((total, range) => total + range.validEntries, 0),
       skippedEntries: matching.reduce((total, range) => total + range.skippedEntries, 0),
-      parseErrorEntries: matching.reduce((total, range) => total + (range.parseErrorEntries ?? 0), 0),
+      parseErrorEntries,
       costKind: mergeCostKinds(matching.map((range) => range.costKind)),
       estimatedCost: sumNullable(matching.map((range) => range.estimatedCost)),
       estimatedCostUsd: sumNullable(matching.map((range) => range.estimatedCostUsd)),
