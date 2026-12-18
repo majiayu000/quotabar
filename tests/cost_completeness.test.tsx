@@ -217,3 +217,34 @@ it('reports a failed trend read in provider details instead of silently hiding i
   expect(renderer.root.findByProps({ role: 'alert' }).children.join('')).toContain('Could not load trend: log unavailable');
   await act(async () => { renderer.unmount(); });
 });
+
+it('updates a mounted budget bar on storage changes without reloading usage', async () => {
+  const key = 'claude-quota-monthly-budgets';
+  const events = new EventTarget();
+  vi.stubGlobal('window', events);
+  const load = vi.spyOn(backend, 'getCostOverview').mockResolvedValue(overview([range({ range: 'month' })]));
+  const daily = vi.spyOn(backend, 'getCostDaily').mockResolvedValue({
+    source: 'claude', currency: 'USD', generatedAt: '2026-08-24T08:00:00Z', cached: false, days: [],
+  });
+  let renderer!: ReactTestRenderer;
+  const bars = () => renderer.root.findAllByProps({ 'aria-label': 'Monthly API-equivalent budget used' });
+  try {
+    localStorage.setItem(key, JSON.stringify({ claude: 24 }));
+    await act(async () => {
+      renderer = create(<CostSummarySection source="claude" autoRefreshIntervalMs={0} />);
+    });
+    expect(bars()[0].props['aria-valuenow']).toBe(50);
+    localStorage.setItem(key, JSON.stringify({ claude: 48, cursor: 96 }));
+    await act(async () => { events.dispatchEvent(Object.assign(new Event('storage'), { key })); });
+    expect(bars()[0].props['aria-valuenow']).toBe(25);
+    localStorage.clear();
+    await act(async () => { events.dispatchEvent(Object.assign(new Event('storage'), { key: null })); });
+    expect(bars()).toHaveLength(0);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(daily).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => renderer?.unmount());
+    localStorage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
+});

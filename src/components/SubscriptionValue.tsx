@@ -4,7 +4,7 @@ import { useLocale } from '../i18n/react';
 import { backend, type AnalysisQuery, type AnalysisRange, type AnalysisReport } from '../services/backend';
 import type { PlanPrices } from '../services/plan_prices';
 import {
-  formatMultiple, formatUsd, monthLabel, previousMonthRange, subscriptionValueRows, subscriptionValueTotals, withPrefix,
+  formatMultiple, formatUsd, monthLabel, previousMonthRange, subscriptionValueRows, subscriptionValueTotals,
 } from '../services/subscription_value';
 
 export type ValueMonth = 'current' | 'previous';
@@ -83,16 +83,16 @@ export function SubscriptionValueSection({ month, onMonthChange, state, prices, 
     {!report && !state.error && <p className="analysis-empty" role="status">{t("Reading local usage for this month…")}</p>}
     {report && <>
       <div className="workspace-value-summary">
-        <div><small>{t("Value multiple")}</small><strong>{totals.basis === 'priced_plans' ? withPrefix(totals.prefix, formatMultiple(totals.multiple)) : '—'}</strong><span>{totals.basis === 'priced_plans' ? t("API-equivalent value ÷ plan price") : t("Set a plan price to compare")}</span></div>
-        <div><small>{totals.basis === 'priced_plans' ? t("Value from priced plans") : t("API-equivalent value")}</small><strong>{withPrefix(totals.prefix, formatUsd(totals.valueUsd))}</strong><span>{t("Reference value · Not a subscription bill")}</span></div>
+        <div><small>{t("Value multiple")}</small><strong>{totals.basis === 'priced_plans' ? formatMultiple(totals.multiple, totals.prefix) : '—'}</strong><span>{totals.basis === 'priced_plans' ? t("API-equivalent value ÷ plan price") : t("Set a plan price to compare")}</span></div>
+        <div><small>{totals.basis === 'priced_plans' ? t("Value from priced plans") : t("API-equivalent value")}</small><strong>{formatUsd(totals.valueUsd, totals.prefix)}</strong><span>{t("Reference value · Not a subscription bill")}</span></div>
         <div><small>{t("Plan prices")}</small><strong>{formatUsd(totals.priceUsd)}</strong><span>{t("Per month · Entered in Settings")}</span></div>
       </div>
       <div className="analysis-table-wrap"><table><thead><tr><th>{t("Service")}</th><th>{t("API-equivalent value")}</th><th>{t("Plan price / month")}</th><th>{t("Multiple")}</th></tr></thead><tbody>
         {rows.map((row) => <tr key={row.provider}>
           <td>{row.label}{!row.value.available && <small>{t("No local records this month")}</small>}</td>
-          <td>{withPrefix(row.prefix, formatUsd(row.value.valueUsd))}</td>
+          <td>{formatUsd(row.value.valueUsd, row.prefix)}</td>
           <td>{row.priceUsd === null ? <button className="analysis-text-button" onClick={onSetPrices}>{t("Set price")}</button> : formatUsd(row.priceUsd)}</td>
-          <td>{withPrefix(row.prefix, formatMultiple(row.multiple))}</td>
+          <td>{formatMultiple(row.multiple, row.prefix)}</td>
         </tr>)}
       </tbody></table></div>
       {rows.length === 0 && <p className="analysis-empty">{t("No Claude, Codex, Cursor or Grok records this month. Add a plan price to track a service.")}</p>}

@@ -1,0 +1,65 @@
+name: Dependency audit
+
+# Checks locked dependencies against published security advisories:
+# package-lock.json against the npm advisory database and src-tauri/Cargo.lock
+# against the RustSec database. Runs when a lockfile changes, on main, and weekly,
+# because new advisories land without any change in this repository.
+
+on:
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+      - src-tauri/Cargo.toml
+      - src-tauri/Cargo.lock
+      - .github/workflows/dependency-audit.yml
+  push:
+    branches:
+      - main
+    paths:
+      - package.json
+      - package-lock.json
+      - src-tauri/Cargo.toml
+      - src-tauri/Cargo.lock
+      - .github/workflows/dependency-audit.yml
+  schedule:
+    - cron: "23 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm_audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Audit shipped frontend dependencies (fail on moderate or worse)
+        run: npm audit --package-lock-only --omit=dev --audit-level=moderate
+
+      - name: Audit build and test tooling (fail on high or critical)
+        run: npm audit --package-lock-only --audit-level=high
+
+  cargo_audit:
+    name: cargo audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Audit src-tauri/Cargo.lock against RustSec advisories
+        working-directory: src-tauri
+        run: cargo audit

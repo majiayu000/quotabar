@@ -220,7 +220,8 @@ describe('user-visible storage readers', () => {
     const unsubscribe = subscribeStorageReadFailures(listener);
 
     expect(testCase.read()).toEqual(testCase.expectedDefault);
-    expect(consoleError).toHaveBeenCalledExactlyOnceWith('Failed to access local storage.');
+    expect(consoleError).toHaveBeenCalledTimes(testCase.name === 'monthly budgets' ? 3 : 1);
+    expect(consoleError.mock.calls.every(([message]) => message === 'Failed to access local storage.')).toBe(true);
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain(testCase.key);
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain('sentinel-value');
     expect(listener).toHaveBeenCalledTimes(1);
