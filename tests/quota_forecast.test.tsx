@@ -56,6 +56,20 @@ describe('quota exhaustion forecast', () => {
     expect(forecast?.resetAtMs).toBe(resetIn3h);
   });
 
+  it('drops an elapsed exhaustion estimate until another reading arrives', () => {
+    const samples = series([70, 79, 88, 97], resetIn3h);
+    const exhaustAtMs = NOW + 100_000;
+    expect(forecastQuotaExhaustion(samples, exhaustAtMs - 1)).toEqual({
+      kind: 'before_reset', exhaustAtMs, resetAtMs: resetIn3h,
+    });
+    expect(forecastQuotaExhaustion(samples, exhaustAtMs)).toBeNull();
+    expect(forecastQuotaExhaustion(samples, exhaustAtMs + 1)).toBeNull();
+    const updated = appendQuotaSample(samples, {
+      at: exhaustAtMs + 1, usedPercent: 97, resetAtMs: resetIn3h,
+    });
+    expect(forecastQuotaExhaustion(updated, exhaustAtMs + 1)?.kind).toBe('before_reset');
+  });
+
   it('reports pace OK when the reset arrives first', () => {
     // 1 point per 20 minutes leaves 40 points for ~13 hours, beyond a 3-hour reset.
     const forecast = forecastQuotaExhaustion(series([59, 59, 60, 60, 60, 61, 61, 61, 62, 62, 62, 63, 63], resetIn3h), NOW);
