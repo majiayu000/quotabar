@@ -80,6 +80,48 @@ describe('subscription value math', () => {
     expect(subscriptionValueRows(failed, { claude: 50 })[0]).toMatchObject({ prefix: '≥', multiple: 2 });
   });
 
+  test('does not round up a minimum in JSON or on the share card', () => {
+    const data = report({ claude: summary(19.999, [model('sample', 19.999)], { parse_error_entries: 1 }) });
+    const rows = subscriptionValueRows(data, { claude: 20 });
+    const expected = { value_usd: 19.999, multiple: 19.999 / 20, value_label: '≥ $19.99', multiple_label: '≥ 0.9×' };
+    for (const hideSource of [false, true]) {
+      const dataOut = buildValueExport(data, rows, { hideSource, monthToDate: true });
+      expect(dataOut.totals).toMatchObject(expected);
+      if (!hideSource) expect(dataOut.providers?.[0]).toMatchObject(expected);
+      const svg = renderValueCardSvg(dataOut);
+      expect(svg).toContain(expected.value_label);
+      expect(svg).toContain(expected.multiple_label);
+    }
+  });
+
+  test('keeps the same lower bounds in workspace totals and rows', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { SubscriptionValueSection } = await import('../src/components/SubscriptionValue');
+    const data = report({ claude: summary(19.999, [model('sample', 19.999)], { parse_error_entries: 1 }) });
+    const html = renderToStaticMarkup(createElement(SubscriptionValueSection, {
+      month: 'current', onMonthChange: () => undefined, state: { report: data, loading: false },
+      prices: { claude: 20 }, onSetPrices: () => undefined,
+    }));
+    for (const text of ['≥ $19.99', '≥ 0.9×']) {
+      expect(html).toContain('<strong>' + text + '</strong>');
+      expect(html).toContain('<td>' + text + '</td>');
+    }
+  });
+
+  test('keeps exact cents, missing multiples and ordinary nearest rounding', () => {
+    const data = report({
+      claude: summary(1.15, [], { parse_error_entries: 1 }),
+      codex: summary(19.999, []),
+      cursor: summary(19.999, [], { cost_kind: 'real', pricing_source: 'recorded' }),
+    });
+    const rows = subscriptionValueRows(data, { codex: 20, cursor: 20 });
+    const values = buildValueExport(data, rows, { hideSource: false, monthToDate: false });
+    expect(values.providers?.map((row) => [row.value_label, row.multiple_label])).toEqual([
+      ['≥ $1.15', '—'], ['≈ $20.00', '≈ 1.0×'], ['$20.00', '1.0×'],
+    ]);
+  });
+
   test('an unknown priced provider makes the combined value a lower bound', () => {
     const data = report({ claude: summary(400, [model('claude', 400)]), grok: summary(null, [model('grok', null)]) });
     const totals = subscriptionValueTotals(subscriptionValueRows(data, { claude: 200, grok: 30 }));

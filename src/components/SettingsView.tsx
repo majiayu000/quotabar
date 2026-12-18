@@ -8,12 +8,8 @@ import type { TrayToggleEntry } from './TrayToggles';
 import ProviderIcon from './ProviderIcon';
 import type { TrayServiceName } from '../services/tray_visibility';
 import { readAutostartEnabled, setAutostartEnabled } from '../services/autostart';
-import {
-  BUDGET_SOURCES,
-  getSavedMonthlyBudgets,
-  saveMonthlyBudgets,
-  type MonthlyBudgets,
-} from '../services/budget';
+import { BUDGET_SOURCES } from '../services/budget';
+import { useMonthlyBudgets } from '../hooks/use_monthly_budgets';
 import { matchProviderInEventText, type ProviderPreset } from '../services/provider_presets';
 import { SERVICE_META, SERVICES } from '../services/service_meta';
 import type { SwitcherVisibility } from '../services/switcher_providers';
@@ -24,7 +20,6 @@ import {
   type NotificationKey,
   type NotificationSettings,
 } from '../services/notifications';
-import type { CostSource } from '../types/models';
 import { PLAN_PRICE_PROVIDERS, withPlanPrice } from '../services/plan_prices';
 import { usePlanPrices } from '../hooks/use_plan_prices';
 import {
@@ -101,7 +96,7 @@ export default function SettingsView({
   useLocale();
   const language = useLanguagePreference();
   const [tab, setTab] = useState(initialPage);
-    const [budgets, setBudgets] = useState<MonthlyBudgets>(getSavedMonthlyBudgets);
+  const [budgets, handleBudgetChange] = useMonthlyBudgets();
   const [planPrices, setPlanPrices] = usePlanPrices();
   const [launchAtLogin, setLaunchAtLogin] = useState<boolean | null>(null);
   const [autostartError, setAutostartError] = useState<string | null>(null);
@@ -143,20 +138,6 @@ export default function SettingsView({
     const error = result.status === 'failure' ? result.message : null;
     setAutostartError(error);
     if (error) onAutostartNotice?.(error);
-  };
-
-  const handleBudgetChange = (source: CostSource, raw: string) => {
-    setBudgets((prev) => {
-      const next = { ...prev };
-      const value = Number(raw);
-      if (!raw.trim() || !Number.isFinite(value) || value <= 0) {
-        delete next[source];
-      } else {
-        next[source] = value;
-      }
-      saveMonthlyBudgets(next);
-      return next;
-    });
   };
 
   return (

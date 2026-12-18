@@ -114,14 +114,25 @@ export function subscriptionValueTotals(rows: ValueRow[]): ValueTotals {
   };
 }
 
-export function formatUsd(value: number | null): string {
-  if (value === null) return '—';
-  return new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(value);
+/** A displayed minimum must not exceed the underlying value. Compare in
+ * original units: flooring 1.15 * 100 directly would lose an exact cent. */
+function displayAmount(value: number, prefix: ValuePrefix, scale: number): number {
+  if (prefix !== '≥') return value;
+  const units = Math.round(value * scale);
+  if (!Number.isSafeInteger(units)) return value;
+  return (units / scale > value ? units - 1 : units) / scale;
 }
 
-export function formatMultiple(value: number | null): string {
+export function formatUsd(value: number | null, prefix: ValuePrefix = ''): string {
   if (value === null) return '—';
-  return `${new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)}×`;
+  const amount = new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  return withPrefix(prefix, amount.format(displayAmount(value, prefix, 100)));
+}
+
+export function formatMultiple(value: number | null, prefix: ValuePrefix = ''): string {
+  if (value === null) return '—';
+  const amount = new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return withPrefix(prefix, `${amount.format(displayAmount(value, prefix, 10))}×`);
 }
 
 export const withPrefix = (prefix: ValuePrefix, text: string) => prefix && text !== '—' ? `${prefix} ${text}` : text;
@@ -203,24 +214,24 @@ export function buildValueExport(report: AnalysisReport, rows: ValueRow[], optio
       basis: totals.basis,
       priced_plans: totals.pricedProviders,
       value_usd: totals.valueUsd,
-      value_label: withPrefix(totals.prefix, formatUsd(totals.valueUsd)),
+      value_label: formatUsd(totals.valueUsd, totals.prefix),
       value_status: totalStatus,
       plan_price_usd: totals.priceUsd,
       plan_price_label: formatUsd(totals.priceUsd),
       multiple: totals.multiple,
-      multiple_label: withPrefix(totals.prefix, formatMultiple(totals.multiple)),
+      multiple_label: formatMultiple(totals.multiple, totals.prefix),
     },
     ...(options.hideSource ? {} : {
       providers: rows.map((row) => ({
         provider: row.provider,
         name: row.label,
         value_usd: row.value.valueUsd,
-        value_label: withPrefix(row.prefix, formatUsd(row.value.valueUsd)),
+        value_label: formatUsd(row.value.valueUsd, row.prefix),
         value_status: valueStatus(row.value),
         plan_price_usd: row.priceUsd,
         plan_price_label: formatUsd(row.priceUsd),
         multiple: row.multiple,
-        multiple_label: withPrefix(row.prefix, formatMultiple(row.multiple)),
+        multiple_label: formatMultiple(row.multiple, row.prefix),
       })),
       ...(exclusions.length ? { exclusions } : {}),
     }),

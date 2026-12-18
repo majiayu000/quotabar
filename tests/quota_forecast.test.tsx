@@ -4,10 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { useQuotaForecasts } from '../src/hooks/use_quota_forecasts';
 import { defaultServiceMap } from '../src/services/app_state';
 import type { ProviderReadState } from '../src/services/provider_summary';
+import QuotaForecastLine from '../src/components/QuotaForecastLine';
 import QuotaOverview from '../src/components/QuotaOverview';
 import { DEFAULT_QUOTA_DISPLAY } from '../src/services/quota_display';
 import type { ProviderSummary, QuotaWindowSummary } from '../src/services/provider_summary';
 import {
+  forecastQuotaWindows,
   FORECAST_MAX_SAMPLE_AGE_MS,
   appendQuotaSample,
   forecastQuotaExhaustion,
@@ -54,6 +56,20 @@ describe('quota exhaustion forecast', () => {
     expect(forecast?.resetAtMs).toBe(resetIn3h);
   });
 
+  it('drops an elapsed exhaustion estimate until another reading arrives', () => {
+    const samples = series([70, 79, 88, 97], resetIn3h);
+    const exhaustAtMs = NOW + 100_000;
+    expect(forecastQuotaExhaustion(samples, exhaustAtMs - 1)).toEqual({
+      kind: 'before_reset', exhaustAtMs, resetAtMs: resetIn3h,
+    });
+    expect(forecastQuotaExhaustion(samples, exhaustAtMs)).toBeNull();
+    expect(forecastQuotaExhaustion(samples, exhaustAtMs + 1)).toBeNull();
+    const updated = appendQuotaSample(samples, {
+      at: exhaustAtMs + 1, usedPercent: 97, resetAtMs: resetIn3h,
+    });
+    expect(forecastQuotaExhaustion(updated, exhaustAtMs + 1)?.kind).toBe('before_reset');
+  });
+
   it('reports pace OK when the reset arrives first', () => {
     // 1 point per 20 minutes leaves 40 points for ~13 hours, beyond a 3-hour reset.
     const forecast = forecastQuotaExhaustion(series([59, 59, 60, 60, 60, 61, 61, 61, 62, 62, 62, 63, 63], resetIn3h), NOW);
@@ -64,6 +80,36 @@ describe('quota exhaustion forecast', () => {
     // Heavy usage two hours ago, flat for the last hour: no forecast.
     const samples = series([10, 30, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50], resetIn3h);
     expect(forecastQuotaExhaustion(samples, NOW)).toBeNull();
+  });
+
+  it('drops a jump as it leaves the last hour between reads', () => {
+    // At the boundary the first reading counts. A millisecond later the
+    // remaining six readings are flat, although the newest is still fresh.
+    const samples = series([20, 85, 85, 85, 85, 85, 85], resetIn3h, 10 * MINUTE);
+    const render = () => renderToStaticMarkup(
+      <QuotaForecastLine forecast={forecastQuotaWindows({ short: samples }).short} />,
+    );
+    vi.useFakeTimers({ now: NOW });
+    try {
+      expect(render()).toContain('quota-pace warning');
+      vi.advanceTimersByTime(1);
+      expect(render()).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refits a rising hour without the aged-out reading', () => {
+    const samples = series([20, 72, 74, 76, 78, 80, 82], resetIn3h, 10 * MINUTE);
+    expect(forecastQuotaExhaustion(samples, NOW + MINUTE)).toEqual({
+      kind: 'before_reset', exhaustAtMs: NOW + 90 * MINUTE, resetAtMs: resetIn3h,
+    });
+  });
+
+  it('waits for the newest reading after the local clock moves back', () => {
+    const samples = series([52, 54, 56, 58], resetIn3h);
+    expect(forecastQuotaExhaustion(samples, NOW - 1)).toBeNull();
+    expect(forecastQuotaExhaustion(samples, NOW)?.kind).toBe('before_reset');
   });
 
   it('hides the forecast once the newest reading is stale', () => {

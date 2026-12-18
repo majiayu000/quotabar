@@ -4,8 +4,13 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-16
+
 - Stop suggesting an account switch based on a quota window whose reported reset time has passed.
 - Hide the previous Codex week’s local value estimate at reset, even if the local and official snapshots still agree on the old window.
+- Show the date of an activity record saved ahead of the local clock (for example after a clock correction), instead of calling it just updated. Such a record no longer hides a new matching one.
+- List Codex reset credits by when they actually expire, including expiry times written with different time-zone offsets. Credits without an expiry date come last.
+- Account for GPT-6.3 Astra's 3× included usage when converting the Codex week into other models. In an Astra-heavy week the GPT-6.2 Sol estimate was about 3× too high (one real week: 14.2B → 4.8B tokens). Rows without a local sample now say they are converted, not measured.
 
 ## 0.8.0 - 2026-12-12
 
