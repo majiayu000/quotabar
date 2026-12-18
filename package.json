@@ -30,7 +30,7 @@
     "@vitest/coverage-v8": "4.1.6",
     "playwright": "^1.60.0",
     "react-test-renderer": "19.2.6",
-    "typescript": "~5.8.3",
+    "typescript": "~7.0.2",
     "vite": "^7.0.4",
     "vitest": "4.1.6"
   }
