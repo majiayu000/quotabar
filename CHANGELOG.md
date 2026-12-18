@@ -4,6 +4,14 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 ## Unreleased
 
+## 0.8.2 - 2026-12-18
+
+- Fix the Codex weekly GPT-6.3 Astra row labelled as measured on this device collapsing to a tiny number when several Codex sessions run at once. The sessions record the rounded quota in an interleaved order, which cut every real sample short; a quota rise that local requests could not explain was then used instead. In one real week the row showed about 0.75M tokens/week; it now shows about 3.7B, in line with the 3.6B price-based conversion.
+- Base the quota depletion forecast on the current rolling hour only, ignoring readings dated ahead after a clock change, and keep subscription-value lower bounds when formatting their labels.
+- Keep monthly budget edits made in another settings window instead of replacing them, and show zero remaining when the pace estimate reaches exact exhaustion.
+- Stop showing a quota exhaustion forecast once its projected time has passed; the next usage reading can produce a new one.
+- Update locked Rust dependencies to clear 27 RustSec advisories, and audit npm and Cargo lockfiles in CI.
+
 ## 0.8.1 - 2026-12-16
 
 - Stop suggesting an account switch based on a quota window whose reported reset time has passed.
