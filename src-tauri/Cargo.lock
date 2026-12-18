@@ -526,7 +526,7 @@ dependencies = [
 [[package]]
 name = "ccstats"
 version = "0.12.0"
-source = "git+https://github.com/majiayu000/ccstats.git?rev=4fcc63a5441d25039f50c3f0e712b6de29efcca7#4fcc63a5441d25039f50c3f0e712b6de29efcca7"
+source = "git+https://github.com/majiayu000/ccstats.git?rev=5b33a0331f4a70b853849decd5b3e84c19002561#5b33a0331f4a70b853849decd5b3e84c19002561"
 dependencies = [
  "agent-sessions",
  "base64 0.23.1",

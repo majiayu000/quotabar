@@ -173,7 +173,7 @@ animation. Invalid Claude credentials require login before a quota request;
 failed reads wait for a manual recheck, with rate-limit deadlines still applied.
 
 QuotaBar uses the ccstats 0.12.0 SDK with a
-[pinned pricing and quota-rate update](https://github.com/majiayu000/ccstats/commit/4fcc63a5441d25039f50c3f0e712b6de29efcca7).
+[pinned pricing, quota-rate and weekly-sample update](https://github.com/majiayu000/ccstats/commit/5b33a0331f4a70b853849decd5b3e84c19002561).
 Cargo fetches that exact revision from GitHub. No sibling checkout is required.
 The SDK excludes the independent gpt-reserve pool from subscription estimates
 and retains it in general usage. Official percentages come from the provider.
