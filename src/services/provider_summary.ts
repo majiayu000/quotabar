@@ -129,12 +129,12 @@ export function buildClaudeQuotaWindows(quota: QuotaData | null): QuotaWindowSum
 
 export function codexWindowLabel(minutes?: number): string {
   if (!minutes) return 'Usage limit';
-  if (minutes >= 1440) {
-    const days = Math.round(minutes / 1440);
+  if (minutes >= 1440 && minutes % 1440 === 0) {
+    const days = minutes / 1440;
     return days === 7 ? 'Weekly' : `${days}d`;
   }
-  if (minutes >= 60) {
-    return `${Math.round(minutes / 60)}h`;
+  if (minutes >= 60 && minutes % 60 === 0) {
+    return `${minutes / 60}h`;
   }
   return `${minutes}m`;
 }
