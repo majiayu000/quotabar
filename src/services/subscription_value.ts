@@ -89,7 +89,7 @@ export function subscriptionValueRows(report: AnalysisReport, prices: PlanPrices
   return PLAN_PRICE_PROVIDERS.flatMap((provider) => {
     const value = providerValue(report, provider);
     const priceUsd = prices[provider] ?? null;
-    if (!value.available && priceUsd === null) return [];
+    if (!value.available && !value.lowerBound && priceUsd === null) return [];
     const multiple = value.valueUsd !== null && priceUsd !== null && priceUsd > 0 ? value.valueUsd / priceUsd : null;
     return [{ provider, label: SERVICE_META[provider].label, value, priceUsd, multiple, prefix: valuePrefix(value) }];
   });

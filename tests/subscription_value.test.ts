@@ -62,6 +62,23 @@ describe('subscription value math', () => {
     expect(totals).toMatchObject({ basis: 'all_providers', valueUsd: 300, priceUsd: null, multiple: null });
   });
 
+  test('a failed unpriced source leaves the all-provider value incomplete', () => {
+    const data = report({
+      claude: summary(100, [model('claude', 100)], { cost_kind: 'real', pricing_source: 'recorded' }),
+    }, ['codex · synthetic read failure']);
+    const rows = subscriptionValueRows(data, {});
+    expect(rows.find((row) => row.provider === 'codex')?.value).toMatchObject({
+      available: false, valueUsd: null, lowerBound: true,
+    });
+    const exported = buildValueExport(data, rows, { hideSource: false, monthToDate: false });
+    expect(exported.incomplete).toBe(true);
+    expect(exported.totals).toMatchObject({
+      basis: 'all_providers', value_usd: 100, value_status: 'lower_bound',
+    });
+    const priced = subscriptionValueTotals(subscriptionValueRows(data, { claude: 20 }));
+    expect(priced).toMatchObject({ basis: 'priced_plans', valueUsd: 100, prefix: '' });
+  });
+
   test('unknown cost stays unknown instead of zero', () => {
     const data = report({ grok: summary(null, [model('grok-4', null)]) });
     const rows = subscriptionValueRows(data, { grok: 30 });
