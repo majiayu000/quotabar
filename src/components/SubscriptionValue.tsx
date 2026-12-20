@@ -89,7 +89,7 @@ export function SubscriptionValueSection({ month, onMonthChange, state, prices, 
       </div>
       <div className="analysis-table-wrap"><table><thead><tr><th>{t("Service")}</th><th>{t("API-equivalent value")}</th><th>{t("Plan price / month")}</th><th>{t("Multiple")}</th></tr></thead><tbody>
         {rows.map((row) => <tr key={row.provider}>
-          <td>{row.label}{!row.value.available && <small>{t("No local records this month")}</small>}</td>
+          <td>{row.label}{!row.value.available && !row.value.lowerBound && <small>{t("No local records this month")}</small>}</td>
           <td>{formatUsd(row.value.valueUsd, row.prefix)}</td>
           <td>{row.priceUsd === null ? <button className="analysis-text-button" onClick={onSetPrices}>{t("Set price")}</button> : formatUsd(row.priceUsd)}</td>
           <td>{formatMultiple(row.multiple, row.prefix)}</td>
