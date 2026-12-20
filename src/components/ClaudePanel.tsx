@@ -94,7 +94,7 @@ export default function ClaudePanel({
               {quota.session ? (
                 <QuotaCard
                   label={t("5-hour quota")}
-                  percentage={Math.round(quota.session.percentage)}
+                  percentage={quota.session.percentage}
                   resetsIn={formatClaudeResetTime(quota.session.resetTime)}
                   pace={sessionForecast.pace ?? formatPaceText(quota.session.percentage, quota.session.resetTime, SESSION_WINDOW_MINUTES)}
                   paceWarning={sessionForecast.paceWarning}
@@ -111,7 +111,7 @@ export default function ClaudePanel({
               {quota.weeklyTotal && (
                 <QuotaCard
                   label={t("All models")}
-                  percentage={Math.round(quota.weeklyTotal.percentage)}
+                  percentage={quota.weeklyTotal.percentage}
                   resetsIn={formatClaudeResetTime(quota.weeklyTotal.resetTime)}
                   {...forecastPace('7-day usage')}
                   featured
@@ -121,7 +121,7 @@ export default function ClaudePanel({
               {quota.weeklyOpus && (
                 <QuotaCard
                   label="Opus"
-                  percentage={Math.round(quota.weeklyOpus.percentage)}
+                  percentage={quota.weeklyOpus.percentage}
                   resetsIn={formatClaudeResetTime(quota.weeklyOpus.resetTime)}
                   {...forecastPace('Opus 7-day')}
                 />
@@ -130,7 +130,7 @@ export default function ClaudePanel({
               {quota.weeklySonnet && (
                 <QuotaCard
                   label="Sonnet"
-                  percentage={Math.round(quota.weeklySonnet.percentage)}
+                  percentage={quota.weeklySonnet.percentage}
                   resetsIn={formatClaudeResetTime(quota.weeklySonnet.resetTime)}
                   {...forecastPace('Sonnet 7-day')}
                 />
@@ -139,7 +139,7 @@ export default function ClaudePanel({
               {quota.weeklyDesign && (
                 <QuotaCard
                   label="Claude Design"
-                  percentage={Math.round(quota.weeklyDesign.percentage)}
+                  percentage={quota.weeklyDesign.percentage}
                   resetsIn={formatClaudeResetTime(quota.weeklyDesign.resetTime)}
                   {...forecastPace('Design 7-day')}
                 />
@@ -148,7 +148,7 @@ export default function ClaudePanel({
               {quota.weeklyFable5 && (
                 <QuotaCard
                   label="Fable"
-                  percentage={Math.round(quota.weeklyFable5.percentage)}
+                  percentage={quota.weeklyFable5.percentage}
                   resetsIn={formatClaudeResetTime(quota.weeklyFable5.resetTime)}
                   {...forecastPace('Fable 7-day')}
                 />

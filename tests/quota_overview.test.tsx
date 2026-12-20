@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import ClaudePanel from '../src/components/ClaudePanel';
 import QuotaCard from '../src/components/QuotaCard';
 import QuotaOverview from '../src/components/QuotaOverview';
 import SettingsView from '../src/components/SettingsView';
@@ -44,6 +45,16 @@ afterEach(async () => {
 });
 
 describe('compact quota overview', () => {
+  it.each([[42.5, 58], [99.5, 1], [100, 0]])('rounds remaining Claude quota consistently (%s used)', (used, remaining) => {
+    const overview = renderToStaticMarkup(<QuotaOverview {...overviewProps()} windows={[{ ...windows[0], usedPercent: used }]} />);
+    const details = renderToStaticMarkup(<ClaudePanel
+      quota={{ connected: true, session: { used, limit: 100, percentage: used } }}
+      loading={false} error={null} windowVisible={false} costRefreshKey={0} onRetry={vi.fn()}
+    />);
+    expect(overview).toContain(`aria-valuenow="${remaining}"`);
+    expect(details).toContain(`aria-valuenow="${remaining}"`);
+  });
+
   it('uses remaining quota consistently across the headline, ring and bars', () => {
     const html = renderToStaticMarkup(<QuotaOverview {...overviewProps()} />);
     expect(html).toContain('<strong>27%</strong>');
