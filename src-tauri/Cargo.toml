@@ -31,7 +31,7 @@ rusqlite = { version = "0.41", features = ["bundled"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 once_cell = "1.19"
 # Statistics SDK with shared native session parsing and weekly value estimates.
-ccstats = { version = "0.12.0", git = "https://github.com/majiayu000/ccstats.git", rev = "5b33a0331f4a70b853849decd5b3e84c19002561" }
+ccstats = { version = "0.12.0", git = "https://github.com/majiayu000/ccstats.git", rev = "e6685953cd73380ff4eaaee2441482cd414562e7" }
 tauri-plugin-notification = "2.3.3"
 tauri-plugin-autostart = "2.5.1"
 

@@ -4,6 +4,8 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 ## Unreleased
 
+- Keep the Codex local pace and weekly token estimate available when a session file contains an event without a normal payload. One such line made both fail with "Local pace unavailable".
+
 ## 0.8.2 - 2026-12-18
 
 - Fix the Codex weekly GPT-6.3 Astra row labelled as measured on this device collapsing to a tiny number when several Codex sessions run at once. The sessions record the rounded quota in an interleaved order, which cut every real sample short; a quota rise that local requests could not explain was then used instead. In one real week the row showed about 0.75M tokens/week; it now shows about 3.7B, in line with the 3.6B price-based conversion.
