@@ -4,6 +4,8 @@ import {
   getProviderStatusText,
   summaryUsageLabel,
   buildClaudeQuotaWindows,
+  buildCodexQuotaWindows,
+  codexWindowLabel,
   buildCursorQuotaWindows,
   buildGrokQuotaWindows,
   getCursorAlertUsedPercent,
@@ -12,9 +14,22 @@ import {
   sortMostConstrained,
   sortUpcomingResets,
 } from '../src/services/provider_summary';
+import { recordQuotaRead } from '../src/services/quota_forecast';
 import type { QuotaData } from '../src/types/models';
 
 describe('provider summary helpers', () => {
+  test('retains distinct forecast readings for unequal Codex window lengths', () => {
+    const windows = buildCodexQuotaWindows({
+      connected: true,
+      primary: { windowMinutes: 90, usedPercent: 25, resetsAt: 7200 },
+      secondary: { windowMinutes: 120, usedPercent: 75, resetsAt: 7200 },
+    });
+    const history = recordQuotaRead({}, windows, 1_000);
+    expect(Object.fromEntries(Object.entries(history).map(([key, samples]) => [key, samples[0].usedPercent])))
+      .toEqual({ 'codex:90m': 25, 'codex:2h': 75 });
+    expect([300, 1440, 9360, 10080].map(codexWindowLabel)).toEqual(['5h', '1d', '156h', 'Weekly']);
+  });
+
   test('keeps no-data usage distinct from zero usage', () => {
     const summaries = buildProviderSummaries(
       { claude: true, codex: true, cursor: false, grok: true, antigravity: false },
