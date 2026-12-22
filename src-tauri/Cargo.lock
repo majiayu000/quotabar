@@ -3669,7 +3669,7 @@ dependencies = [
 name = "quotabar"
 version = "0.8.2"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "ccstats",
  "chrono",
  "dirs 5.0.1",
