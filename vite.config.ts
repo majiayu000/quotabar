@@ -12,6 +12,14 @@ export default defineConfig(async () => ({
   //
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
+  build: {
+    // Vite 8 raised its default to Safari 16.4 and then writes CSS breakpoints as
+    // `(width<=850px)`, which older macOS web views drop. Keep the Vite 7 targets.
+    target: ["chrome107", "edge107", "firefox104", "safari16"],
+    // The new default minifier removes `backdrop-filter` when the rule also has
+    // the -webkit- form, which turns the blur off on Windows and Linux.
+    cssMinify: "esbuild",
+  },
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
     port: 1420,
