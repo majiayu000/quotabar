@@ -69,13 +69,13 @@ function formatSubscriptionDate(dateStr?: string): string {
 
 function formatWindowLabel(minutes?: number, kind: 'primary' | 'secondary' = 'primary'): string {
   if (!minutes) return t("Limit");
-  if (minutes >= 1440) {
-    const days = Math.round(minutes / 1440);
+  if (minutes >= 1440 && minutes % 1440 === 0) {
+    const days = minutes / 1440;
     if (days === 7) return kind === 'secondary' ? t("Weekly quota") : t("7-day quota");
     return t("{count}-day quota", { count: days });
   }
-  if (minutes >= 60) {
-    const hours = Math.round(minutes / 60);
+  if (minutes >= 60 && minutes % 60 === 0) {
+    const hours = minutes / 60;
     return t("{p0}-hour quota", { p0: hours });
   }
   return t("{count}m", { count: minutes });

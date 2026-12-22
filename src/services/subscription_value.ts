@@ -235,7 +235,8 @@ export function buildValueExport(report: AnalysisReport, rows: ValueRow[], optio
       })),
       ...(exclusions.length ? { exclusions } : {}),
     }),
-    incomplete: totalStatus === 'lower_bound' || totalStatus === 'unknown',
+    incomplete: totalStatus === 'lower_bound' || totalStatus === 'unknown'
+      || (!options.hideSource && rows.some(({ value }) => value.lowerBound || value.valueUsd === null)),
     note: t("API-equivalent estimate from local logs, not a bill"),
   };
 }
@@ -275,7 +276,12 @@ export function renderValueCardSvg(data: ValueExport): string {
     parts.push(`<text x="72" y="336" font-size="15" fill="${muted}">${e(priced ? t("{p0} plans compared · Service names hidden", { p0: totals.priced_plans }) : t("Service names hidden"))}</text>`);
   }
   const notes = [data.note, ...(data.exclusions ?? [])];
-  const quality = data.incomplete ? t("≥ marks incomplete pricing; — marks unavailable values") : totals.value_status === 'estimate' ? t("≈ marks reference pricing") : null;
+  const hasEstimate = totals.value_status === 'estimate'
+    || data.providers?.some((row) => row.value_status === 'estimate');
+  const quality = [
+    data.incomplete ? t("≥ marks incomplete pricing; — marks unavailable values") : null,
+    hasEstimate ? t("≈ marks reference pricing") : null,
+  ].filter(Boolean).join(' · ');
   parts.push(`<text x="72" y="${quality ? 474 : 494}" font-size="12.5" fill="${muted}">${e(notes.join(' · '))}</text>`);
   if (quality) parts.push(`<text x="72" y="494" font-size="12.5" fill="${muted}">${e(quality)}</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><rect width="960" height="540" rx="24" fill="#f6f7f8"/><rect x="28" y="28" width="904" height="484" rx="16" fill="#ffffff" stroke="${border}"/><g font-family="'DM Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif">${parts.join('')}</g></svg>`;
