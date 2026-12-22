@@ -173,6 +173,26 @@ describe('subscription value export', () => {
   const data = report({ claude: summary(1200, [model('claude-opus', 1200)]), codex: summary(150, [model('gpt-5', 100), model('gpt-reserve', 50)]) });
   const rows = () => subscriptionValueRows(data, { claude: 200, codex: 20 });
 
+  test('describes visible lower bounds, estimates and unknowns outside the priced total', () => {
+    const data = report({
+      cursor: summary(40, [model('auto', 40)], { cost_kind: 'real', pricing_source: 'recorded' }),
+      claude: summary(8, [model('sample', 8)], { parse_error_entries: 1 }),
+      codex: summary(14, [model('sample', 14)]),
+      grok: summary(null, [model('sample', null)]),
+    });
+    const rows = subscriptionValueRows(data, { cursor: 20 });
+    const show = buildValueExport(data, rows, { hideSource: false, monthToDate: false });
+    expect(show.totals).toMatchObject({ value_status: 'known', value_usd: 40, multiple_label: '2.0×' });
+    expect(show.providers?.map((row) => row.value_label)).toEqual(['≥ $8.00', '≈ $14.00', '$40.00', '—']);
+    expect(show.incomplete).toBe(true);
+    expect(renderValueCardSvg(show)).toContain('≥ marks incomplete pricing; — marks unavailable values');
+    expect(renderValueCardSvg(show)).toContain('≈ marks reference pricing');
+    const hidden = buildValueExport(data, rows, { hideSource: true, monthToDate: false });
+    expect(hidden.totals).toEqual(show.totals);
+    expect(hidden.incomplete).toBe(false);
+    expect(renderValueCardSvg(hidden)).not.toContain('marks');
+  });
+
   test('JSON and SVG share the same numbers', () => {
     const exported = buildValueExport(data, rows(), { hideSource: false, monthToDate: true, exportedAt: 'fixed' });
     expect(exported.totals).toMatchObject({ value_usd: 1300, plan_price_usd: 220, value_label: '≈ $1,300.00', multiple_label: '≈ 5.9×' });
