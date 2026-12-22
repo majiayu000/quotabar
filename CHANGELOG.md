@@ -4,6 +4,11 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 ## Unreleased
 
+- Refresh Today and the daily trend after local midnight even when the cached cost report has not expired yet, and count each unreadable log line once instead of once per period.
+- Explain the ≥, ≈ and — marks on exported value cards whenever a listed service shows one, not only when the total does.
+- Keep separate Codex quota windows with unusual lengths apart (for example 90 minutes and 2 hours), so their labels and depletion forecasts no longer mix.
+- Update Tauri to 2.13, its plugins, React to 19.3 and the HTTP client.
+
 ## 0.8.2 - 2026-12-22
 
 - Keep the Codex local pace and weekly token estimate available when a session file contains an event without a normal payload. One such line made both fail with "Local pace unavailable".
