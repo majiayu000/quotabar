@@ -6,6 +6,12 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+    # page.screenshot times out on macOS with the Chromium builds in Playwright
+    # 1.64 to 1.66, which breaks `npm run demo:screenshots`. Remove this once a
+    # newer release takes screenshots on macOS again.
+    ignore:
+      - dependency-name: playwright
+        update-types: [version-update:semver-minor, version-update:semver-major]
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
