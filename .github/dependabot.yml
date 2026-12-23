@@ -12,6 +12,12 @@ updates:
     ignore:
       - dependency-name: playwright
         update-types: [version-update:semver-minor, version-update:semver-major]
+      # TypeScript 7 no longer exports the compiler API from `typescript`.
+      # scripts/check_latest_request_wiring.mjs and
+      # tests/popover_window_visibility.test.tsx call ts.createSourceFile, which
+      # is undefined in 7.0.2 and 7.1.2. Remove this once both are ported.
+      - dependency-name: typescript
+        versions: ["7.x"]
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
