@@ -26,7 +26,7 @@ import { calendarDays, HourlyPlot, PeriodComparison, TokenComposition, UsageActi
 import { defaultPanelSections, type PanelSectionVisibility } from '../services/panel_sections';
 import { SubscriptionValueSection, useSubscriptionValueReport, valuePeriodLabel, type ValueMonth } from './SubscriptionValue';
 import { usePlanPrices } from '../hooks/use_plan_prices';
-import { buildValueExport, renderValueCardSvg, subscriptionValueRows } from '../services/subscription_value';
+import { buildValueExport, displayAmount, renderValueCardSvg, subscriptionValueRows, withPrefix, type ValuePrefix } from '../services/subscription_value';
 
 // Log-backed CostSource values only. Grok and Antigravity are not merged here.
 const ALL_COST_SOURCES = ['claude', 'codex', 'cursor'] as const;
@@ -67,10 +67,24 @@ function WorkspaceIcon({ name }: { name: string }) {
   };
   return <svg className="workspace-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
-const money = (value: number | null, currency = 'USD') => value === null ? '—' : new Intl.NumberFormat(getLocale(), { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: value !== 0 && Math.abs(value) < 0.01 ? 6 : 2 }).format(value === 0 ? 0 : value);
+function money(value: number | null, currency = 'USD', prefix: ValuePrefix = ''): string {
+  if (value === null) return '—';
+  const digits = value !== 0 && Math.abs(value) < 0.01 ? 6 : 2;
+  const amount = displayAmount(value, prefix, 10 ** digits);
+  const formatted = new Intl.NumberFormat(getLocale(), {
+    style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: digits,
+  }).format(amount === 0 ? 0 : amount);
+  return withPrefix(prefix, formatted);
+}
+
+export function analysisSummaryCost(costs: Array<number | null>, incomplete: boolean, estimated: boolean) {
+  const known = costs.filter((cost): cost is number => cost !== null);
+  const usd = known.length ? known.reduce((sum, value) => sum + value, 0) : null;
+  return { usd, label: money(usd, 'USD', incomplete ? '≥' : estimated ? '≈' : '') };
+}
 export function analysisCostLabel(metrics: Omit<AnalysisMetrics, 'tokens' | 'cost_usd'>) {
-  const prefix = metrics.api_equivalent_cost_coverage?.cost_is_lower_bound ? '≥ ' : metrics.cost_kind === 'real' && metrics.pricing_source === 'recorded' ? '' : '≈ ';
-  return metrics.cost === null ? '—' : prefix + money(metrics.cost, metrics.currency);
+  const prefix = metrics.api_equivalent_cost_coverage?.cost_is_lower_bound ? '≥' : metrics.cost_kind === 'real' && metrics.pricing_source === 'recorded' ? '' : '≈';
+  return money(metrics.cost, metrics.currency, prefix);
 }
 
 function readSessionName(key: string) {
@@ -223,7 +237,7 @@ export function dailyInsight(report: AnalysisReport, date: string) {
   const estimated = sources.some((item) => item.cost_usd !== null && (item.cost_kind !== 'real' || item.pricing_source !== 'recorded'));
   // No local usage is an actual zero; usage without any known price stays unknown.
   const costUsd = knownCosts.length > 0 ? knownCosts.reduce((sum, cost) => sum + cost, 0) : totalTokens === 0 && !incomplete ? 0 : null;
-  const costLabel = costUsd === null ? '—' : `${incomplete ? '≥ ' : estimated ? '≈ ' : ''}${money(costUsd)}`;
+  const costLabel = money(costUsd, 'USD', incomplete ? '≥' : estimated ? '≈' : '');
   const costStatus: DailyCostStatus = incomplete ? knownCosts.length > 0 ? 'partial' : 'unknown' : totalTokens === 0 ? 'none' : estimated ? 'reference' : 'covered';
   return { date, sources, totalTokens, records, costUsd, costLabel, costStatus, incomplete, readIncomplete };
 }
@@ -269,7 +283,7 @@ function AnalysisHistory({ report, compact = false, selectedDate, onSelectDate, 
         const total = points.reduce((sum, row) => sum + value(row), 0);
         const knownCost = points.filter((row) => row.cost_usd !== null);
         const missingCost = metric === 'cost' && (knownCost.length !== points.length || points.length === 0 || points.some((row) => row.cost_status !== 'known'));
-        const costLabel = knownCost.length === 0 ? t("Unknown cost") : t("{p0}{p1} USD cost reference", { p0: missingCost ? '≥ ' : '', p1: money(total) });
+        const costLabel = knownCost.length === 0 ? t("Unknown cost") : t("{p0}{p1} USD cost reference", { p0: '', p1: money(total, 'USD', missingCost ? '≥' : '') });
         const label = `${date} · ${metric === 'tokens' ? number(total) + ' Tokens' : costLabel}${missingCost && knownCost.length > 0 ? t(" · Incomplete pricing") : ''}`;
         return <button className={missingCost && knownCost.length > 0 ? 'incomplete' : undefined} key={date} aria-label={label} title={label} aria-pressed={date === activeDate} onClick={() => onSelectDate(date)}><span className={`analysis-bar${metric === 'cost' && knownCost.length === 0 ? ' cost-unknown' : ''}`}>{metric === 'cost' && knownCost.length === 0 && <span aria-hidden="true">?</span>}{points.map((row) => <i key={row.sourceId} style={{ height: `${value(row) / max * 100}%`, background: sourceColor(row.sourceId) }} />)}</span>{dates.length < 10 || index % 5 === 0 || index === dates.length - 1 ? <small>{date.slice(5).replace('-', '.')}</small> : null}</button>;
       })}</div></div>}
@@ -533,10 +547,10 @@ export function AnalysisApp({ visible = true, providerContent, providerView, the
   const tokens = report?.summaries.reduce((sum, row) => sum + row.summary.tokens.total_tokens, 0) ?? 0;
   const costs = report?.summaries.map((row) => row.summary.cost_usd) ?? [];
   const partialCost = costs.some((cost) => cost === null) || !!report?.errors.length || !!report?.summaries.some((row) => row.summary.api_equivalent_cost_coverage?.cost_is_lower_bound);
-  const knownCosts = costs.filter((cost): cost is number => cost !== null);
   const malformedRecords = report?.summaries.reduce((sum, row) => sum + row.summary.parse_error_entries, 0) ?? 0;
   const incompleteData = malformedRecords > 0 || !!report?.errors.length;
   const estimatedCost = report?.summaries.some((row) => row.summary.cost_kind !== 'real' || row.summary.pricing_source !== 'recorded');
+  const summaryCost = analysisSummaryCost(costs, partialCost, !!estimatedCost);
   const title = ANALYSIS_VIEWS().find(([value]) => value === view)![1];
   const cacheSources = report?.summaries.filter((row) => row.summary.tokens.cache_hit_rate !== null) ?? [];
   const cacheInput = cacheSources.reduce((sum, row) => sum + Math.max(0, row.summary.tokens.input_tokens) + Math.max(0, row.summary.tokens.cache_creation_tokens) + Math.max(0, row.summary.tokens.cache_read_tokens), 0);
@@ -549,7 +563,7 @@ export function AnalysisApp({ visible = true, providerContent, providerView, the
     if (!report || exporting) return;
     setExporting(true); setSavedExport(null); setActionError(null);
     try {
-      const data = { app: 'QuotaBar', range, since: report.since, until: report.until, timezone: report.timezone, generated_at: report.generated_at, exported_at: new Date().toISOString(), filtered: modelChoice !== 'all' || projectChoice !== 'all', cost_label: `${partialCost ? '≥ ' : estimatedCost ? '≈ ' : ''}${money(knownCosts.length ? knownCosts.reduce((sum, value) => sum + value, 0) : null)}`, source: hideSource ? undefined : sourceLabel, total_tokens: tokens, cost_usd: knownCosts.length ? knownCosts.reduce((sum, value) => sum + value, 0) : null, cost_incomplete: partialCost, cost_estimated: estimatedCost, data_incomplete: incompleteData, malformed_records: malformedRecords, cache_hit_rate: cacheInput > 0 ? cacheRead / cacheInput * 100 : null, note: t("Local records for the selected dates; cost references are not subscription bills") };
+      const data = { app: 'QuotaBar', range, since: report.since, until: report.until, timezone: report.timezone, generated_at: report.generated_at, exported_at: new Date().toISOString(), filtered: modelChoice !== 'all' || projectChoice !== 'all', cost_label: summaryCost.label, source: hideSource ? undefined : sourceLabel, total_tokens: tokens, cost_usd: summaryCost.usd, cost_incomplete: partialCost, cost_estimated: estimatedCost, data_incomplete: incompleteData, malformed_records: malformedRecords, cache_hit_rate: cacheInput > 0 ? cacheRead / cacheInput * 100 : null, note: t("Local records for the selected dates; cost references are not subscription bills") };
       const path = await backend.saveAnalysisSummary(data, format);
       setSavedExport(path);
     } catch (reason) { setActionError(message("Could not save summary: {p0}", { p0: String(reason) })); setShareOpen(false); }
@@ -605,7 +619,7 @@ export function AnalysisApp({ visible = true, providerContent, providerView, the
         {report && error && <p className="workspace-refresh-status">{t("Refresh failed; showing stale data.")}</p>}
         {busy && !catalogError && !actionError && <AnalysisLoading progress={renderText(progressText)} />}
         {report && <>
-          <div className="analysis-metrics" hidden={view !== 'overview'}><div><small>{t("Total tokens")}</small><strong title={number(tokens)}>{incompleteData && tokens === 0 ? '—' : `${incompleteData ? '≥ ' : ''}${compactNumber(tokens)}`}</strong><span>{report.summaries.length} {t("sources read")}</span></div><div><small>{t("API-equivalent estimate")}<button className="workspace-info" aria-label={t("About cost references")} onClick={() => setInfo('metrics')}>?</button></small><strong>{knownCosts.length > 0 ? partialCost ? '≥ ' : estimatedCost ? '≈ ' : '' : ''}{money(knownCosts.length ? knownCosts.reduce((sum, value) => sum + value, 0) : null)}</strong><span>{t("Reference value · Not a subscription bill")}</span></div><div><small>{t("Cache hit rate")}<button className="workspace-info" aria-label={t("About cache hit rate")} onClick={() => setInfo('metrics')}>?</button></small><strong>{cacheInput > 0 ? `${(cacheRead / cacheInput * 100).toFixed(1)}%` : '—'}</strong><span>{t("Weighted by input volume")}</span></div><div><small>{t("Parsed records")}<button className="workspace-info" aria-label={t("About parsed records")} onClick={() => setInfo('metrics')}>?</button></small><strong title={number(records)}>{compactNumber(records)}</strong><span>{t("Current period · Successfully read")}</span></div></div>
+          <div className="analysis-metrics" hidden={view !== 'overview'}><div><small>{t("Total tokens")}</small><strong title={number(tokens)}>{incompleteData && tokens === 0 ? '—' : `${incompleteData ? '≥ ' : ''}${compactNumber(tokens)}`}</strong><span>{report.summaries.length} {t("sources read")}</span></div><div><small>{t("API-equivalent estimate")}<button className="workspace-info" aria-label={t("About cost references")} onClick={() => setInfo('metrics')}>?</button></small><strong>{summaryCost.label}</strong><span>{t("Reference value · Not a subscription bill")}</span></div><div><small>{t("Cache hit rate")}<button className="workspace-info" aria-label={t("About cache hit rate")} onClick={() => setInfo('metrics')}>?</button></small><strong>{cacheInput > 0 ? `${(cacheRead / cacheInput * 100).toFixed(1)}%` : '—'}</strong><span>{t("Weighted by input volume")}</span></div><div><small>{t("Parsed records")}<button className="workspace-info" aria-label={t("About parsed records")} onClick={() => setInfo('metrics')}>?</button></small><strong title={number(records)}>{compactNumber(records)}</strong><span>{t("Current period · Successfully read")}</span></div></div>
           {view === 'usage' ? <><div className="analysis-list-toolbar"><div className="analysis-ranges" aria-label={t("Usage grouping")}><button aria-pressed={grouping === 'session'} onClick={() => { setGrouping('session'); setSearch(''); }}>{t("Sessions")}</button><button aria-pressed={grouping === 'project'} onClick={() => { setGrouping('project'); setSearch(''); }}>{t("Projects and sessions")}</button><button aria-pressed={grouping === 'model'} onClick={() => { setGrouping('model'); setSearch(''); }}>{t("Models")}</button></div><input aria-label={t("Search usage")} placeholder={t("Search names or sources…")} value={search} onChange={(event) => setSearch(event.target.value)} /></div>{grouping === 'session' ? <SessionLedger key={key} report={report} search={search} /> : grouping === 'project' ? <AnalysisProjects key={key} report={report} catalog={catalog} search={search} /> : <AnalysisModels report={report} search={search} />}<details className="workspace-supplement"><summary>{t("View token composition")}</summary><TokenComposition report={report} /></details></> : <>
             <div className={view === 'overview' ? 'workspace-overview-grid' : undefined}><AnalysisHistory report={report} compact={view === 'overview'} selectedDate={view === 'overview' ? overviewDate : selectedDate} onSelectDate={view === 'overview' ? setOverviewDate : setSelectedDate} onExploreDate={(date) => { setSelectedDate(date); setView('history'); }} />{view === 'overview' && <CurrentQuotaRail summaries={summaries} windows={quotaWindows} onAll={() => navigate('quota')} onSelect={(provider) => { setView('quota'); onProviderView?.(provider); }} />}</div>
             {view === 'history' && <><PeriodComparison key={key} report={report} source={source!} query={query} /><UsageActivity report={report} onDate={(date) => setSelectedDate(date)} /><details className="workspace-supplement"><summary>{t("View token composition")}</summary><TokenComposition report={report} /></details><SessionLedger key={key} report={report} /></>}
@@ -620,7 +634,7 @@ export function AnalysisApp({ visible = true, providerContent, providerView, the
     <dialog ref={shareDialog} className="workspace-dialog" aria-label={t("Usage summary")} onCancel={() => setShareOpen(false)}><button className="workspace-close" aria-label={t("Close summary")} onClick={() => setShareOpen(false)}>×</button><span className="workspace-eyebrow">{t("Export preview")}</span><h2>{shareKind === 'value' ? t("Your subscription value") : t("Your usage summary")}</h2><p>{t("Saved locally without publishing. Summaries exclude session titles, project paths and account details.")}</p>
       <div className="analysis-ranges workspace-share-kind" aria-label={t("Summary type")}><button aria-pressed={shareKind === 'usage'} disabled={!report} onClick={() => { setShareKind('usage'); setSavedExport(null); }}>{t("Usage summary")}</button><button aria-pressed={shareKind === 'value'} onClick={() => { setShareKind('value'); setSavedExport(null); }}>{t("Subscription value")}</button></div>
       {shareKind === 'usage' ? <>
-        <div className="workspace-share-card"><b>QuotaBar</b><strong>{compactNumber(tokens)} <small>Tokens</small></strong><p>{rangeLabel} {t("· Selected dates")}</p>{!hideSource && <p>{sourceLabel}</p>}<p>{partialCost ? '≥ ' : estimatedCost ? '≈ ' : ''}{money(knownCosts.length ? knownCosts.reduce((sum, value) => sum + value, 0) : null)} {t("· Cost reference")}</p><small>{partialCost || incompleteData ? t("Incomplete data · ") : ''}{t("API-equivalent estimates are not subscription bills")}</small></div>
+        <div className="workspace-share-card"><b>QuotaBar</b><strong>{compactNumber(tokens)} <small>Tokens</small></strong><p>{rangeLabel} {t("· Selected dates")}</p>{!hideSource && <p>{sourceLabel}</p>}<p>{summaryCost.label} {t("· Cost reference")}</p><small>{partialCost || incompleteData ? t("Incomplete data · ") : ''}{t("API-equivalent estimates are not subscription bills")}</small></div>
         <label><input type="checkbox" checked={hideSource} onChange={(event) => setHideSource(event.target.checked)} /> {t("Hide source names")}</label><button className="workspace-primary" disabled={exporting || !report} onClick={() => void exportSummary()}>{exporting ? t("Saving…") : t("Save JSON to Downloads")}</button><button disabled={exporting || !report?.since || !report?.until} onClick={() => void exportSummary('svg')}>{t("Save image card (SVG)")}</button>
       </> : <>
         {valueState.report ? (() => {

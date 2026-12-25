@@ -165,7 +165,9 @@ local manual names, with no model summarization. Claude's explicit JSONL custom
 and generated titles are read from the contributing session files even when a
 session index is missing; prompt/response text is never used as a title fallback.
 Sessions with no recorded title keep their project and session ID. JSON/SVG summary exports omit
-session titles and paths.
+session titles and paths. Their cost labels match the workspace: an unknown cost is `—`,
+and a partial amount is a minimum (`≥`) rounded down for display. The JSON export
+retains the unrounded numeric amount when one is known.
 
 The latest matching report is cached locally for quick startup while fresh
 analysis runs in the background. First-run loading has a reduced-motion-aware

@@ -4,6 +4,7 @@ All notable QuotaBar changes should be summarized here before a release is cut.
 
 ## Unreleased
 
+- Show an unpriced usage summary as `—`, and round partial cost references down so the workspace, preview and JSON/SVG exports do not overstate a known minimum.
 - Refresh Today and the daily trend after local midnight even when the cached cost report has not expired yet, and count each unreadable log line once instead of once per period.
 - Explain the ≥, ≈ and — marks on exported value cards whenever a listed service shows one, not only when the total does.
 - Keep separate Codex quota windows with unusual lengths apart (for example 90 minutes and 2 hours), so their labels and depletion forecasts no longer mix.
