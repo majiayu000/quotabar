@@ -19,6 +19,39 @@ afterAll(() => {
 });
 
 describe('project picker focus containment', () => {
+  it('enters at the last option on ArrowUp from search and wraps in both directions', async () => {
+    const search = {};
+    const doc = { activeElement: search, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.stubGlobal('document', doc);
+    const items = Array.from({ length: 3 }, (_, index) => ({
+      index,
+      focus() { doc.activeElement = this; },
+    }));
+    const pickerNode = { querySelectorAll: () => items };
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(ProjectPicker, { report, value: 'all', onChange: vi.fn() }), {
+        createNodeMock: (element) => element.type === 'div' ? pickerNode : null,
+      });
+    });
+    try {
+      await act(async () => renderer.root.findByProps({ className: 'project-picker-trigger' }).props.onClick());
+      const press = (key: string) => renderer.root.findByProps({ className: 'project-picker' })
+        .props.onKeyDown({ key, preventDefault: vi.fn() });
+      press('ArrowUp');
+      expect(doc.activeElement).toBe(items[2]);
+      press('ArrowDown');
+      expect(doc.activeElement).toBe(items[0]);
+      press('ArrowUp');
+      expect(doc.activeElement).toBe(items[2]);
+      doc.activeElement = search;
+      press('ArrowDown');
+      expect(doc.activeElement).toBe(items[0]);
+    } finally {
+      await act(async () => renderer.unmount());
+    }
+  });
+
   // The engine behavior itself is exercised in WebKit by scripts/check_project_picker.mjs.
   it('stays open for a mouse press that WebKit turns into focus on the picker itself', async () => {
     vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
