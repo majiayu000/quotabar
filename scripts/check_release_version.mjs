@@ -10,10 +10,13 @@ const releaseManifestPaths = [
   'src-tauri/Cargo.lock',
 ];
 
-const semanticVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const semanticVersionPattern = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?<prerelease>[0-9A-Za-z.-]+))?(?:\+(?<build>[0-9A-Za-z.-]+))?$/;
 
 function requireSemanticVersion(version, context) {
-  if (typeof version !== 'string' || !semanticVersionPattern.test(version)) {
+  const identifiers = typeof version === 'string' && semanticVersionPattern.exec(version)?.groups;
+  if (!identifiers
+    || identifiers.prerelease?.split('.').some((id) => id === '' || /^0\d+$/.test(id))
+    || identifiers.build?.split('.').includes('')) {
     throw new Error(`${context} must be a semantic version`);
   }
   return version;
