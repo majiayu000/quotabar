@@ -340,6 +340,41 @@ describe('Analysis window', () => {
     }
   });
 
+  it.each([
+    { usd: null, label: '—' },
+    { usd: 1.239, label: '≥ $1.23' },
+    { usd: 0.00000198, label: '≥ $0.000001' },
+  ])('keeps the workspace, preview and both export formats consistent for $usd', async ({ usd, label }) => {
+    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.spyOn(backend, 'analysisSource').mockResolvedValue('all');
+    vi.spyOn(backend, 'analysisCatalog').mockResolvedValue({ sources: [], diagnostics: [] });
+    const report = analysisReport(120);
+    Object.assign(report.summaries[0].summary, {
+      cost: usd, cost_usd: usd, api_equivalent_cost_coverage: { percent: 50, cost_is_lower_bound: true },
+    });
+    vi.spyOn(backend, 'analysisReport').mockResolvedValue(report);
+    const save = vi.spyOn(backend, 'saveAnalysisSummary').mockResolvedValue('synthetic-export');
+    let renderer!: ReactTestRenderer;
+    try {
+      await act(async () => { renderer = create(createElement(AnalysisApp)); });
+      const metrics = renderer.root.findByProps({ className: 'analysis-metrics' });
+      expect(metrics.findAllByType('strong').map(textOf)).toContain(label);
+      const click = async (title: string) => {
+        const button = renderer.root.findAllByType('button').find((item) => textOf(item) === title)!;
+        await act(async () => { button.props.onClick(); });
+      };
+      await click('Export summary');
+      const preview = renderer.root.findByProps({ className: 'workspace-share-card' });
+      expect(preview.findAllByType('p').map(textOf)).toContain(`${label} · Cost reference`);
+      for (const [title, format] of [['Save JSON to Downloads', 'json'], ['Save image card (SVG)', 'svg']]) {
+        await click(title);
+        expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ cost_label: label, cost_usd: usd, cost_incomplete: true }), format);
+      }
+    } finally {
+      await act(async () => renderer?.unmount());
+    }
+  });
+
   it('saves a private summary through native IPC and reports failed writes', async () => {
     vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
     vi.spyOn(backend, 'analysisSource').mockResolvedValue('claude');

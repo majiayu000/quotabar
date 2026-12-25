@@ -116,7 +116,7 @@ export function subscriptionValueTotals(rows: ValueRow[]): ValueTotals {
 
 /** A displayed minimum must not exceed the underlying value. Compare in
  * original units: flooring 1.15 * 100 directly would lose an exact cent. */
-function displayAmount(value: number, prefix: ValuePrefix, scale: number): number {
+export function displayAmount(value: number, prefix: ValuePrefix, scale: number): number {
   if (prefix !== '≥') return value;
   const units = Math.round(value * scale);
   if (!Number.isSafeInteger(units)) return value;
