@@ -37,11 +37,15 @@ export function HourlyPlot({ report }: { report: AnalysisReport }) {
 export function UsageActivity({ report, onDate }: { report: AnalysisReport; onDate: (date: string) => void }) {
   useLocale();
   const daily = new Map<string, number>();
-  for (const group of report.history) for (const point of group.points) daily.set(point.date, (daily.get(point.date) ?? 0) + point.tokens.total_tokens);
+  const recordedDates = new Set<string>();
+  for (const group of report.history) for (const point of group.points) {
+    daily.set(point.date, (daily.get(point.date) ?? 0) + point.tokens.total_tokens);
+    if (point.records > 0) recordedDates.add(point.date);
+  }
   const days = calendarDays(report.since, report.until);
   const max = Math.max(...daily.values(), 1);
   return <div className="workspace-activity-grid">
-    <section className="analysis-section"><header><div><h2>{t("Activity calendar")}</h2><p>{days[0]} {t("to")}{" "}{days[days.length - 1]} {t("· Select a date to view sessions")}</p></div><small>{days.filter((day) => (daily.get(day) ?? 0) > 0).length} {t("days with records")}</small></header><div className="workspace-heatmap" role="group" aria-label={t("Daily usage calendar")}>{days.map((day) => {
+    <section className="analysis-section"><header><div><h2>{t("Activity calendar")}</h2><p>{days[0]} {t("to")}{" "}{days[days.length - 1]} {t("· Select a date to view sessions")}</p></div><small>{days.filter((day) => recordedDates.has(day)).length} {t("days with records")}</small></header><div className="workspace-heatmap" role="group" aria-label={t("Daily usage calendar")}>{days.map((day) => {
       const value = daily.get(day) ?? 0;
       const label = `${day} · ${count(value)} Tokens${report.errors.length ? t(" · Incomplete data") : ''}`;
       return <button key={day} aria-label={label} title={label} onClick={() => onDate(day)} style={{ background: value ? `color-mix(in srgb, var(--a-blue) ${25 + value / max * 75}%, var(--a-surface))` : 'var(--a-control)' }}><span>{Number(day.slice(8))}</span></button>;
