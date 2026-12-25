@@ -51,7 +51,11 @@ export default function ProjectPicker({ report, value, onChange }: {
       event.preventDefault();
       const items = Array.from(root.current?.querySelectorAll<HTMLButtonElement>('.project-picker-option') ?? []);
       const current = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[(current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      const next = current < 0
+        ? (step === 1 ? 0 : items.length - 1)
+        : (current + step + items.length) % items.length;
+      items[next]?.focus();
     }
   }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
     <button className="project-picker-trigger" ref={trigger} type="button" aria-label={t('Filter projects')} aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog" title={value === 'all' ? t('All projects') : projectLabel(value).path} disabled={!report} onClick={() => { setQuery(''); setOpen(!open); }}>
