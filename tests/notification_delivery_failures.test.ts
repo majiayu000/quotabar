@@ -132,6 +132,40 @@ describe('notification delivery commit', () => {
     expect(shouldNotify('Claude remaining quota fell to 20% or less', NOW + 1)).toBe(false);
   });
 
+  it('does not let a future saved delivery suppress the next alert', async () => {
+    const values = installMemoryStorage();
+    const key = 'claude-quota-notified';
+    const body = 'alert after corrected clock';
+    const hour = 3_600_000;
+    values.set(key, JSON.stringify({
+      [body]: NOW + 24 * hour,
+      'unrelated future alert': NOW + hour,
+      'recent alert': NOW - 12 * hour + 1,
+      'expired alert': NOW - 12 * hour,
+    }));
+
+    await expect(notify('QuotaBar', body)).resolves.toEqual({ status: 'sent' });
+    expect(JSON.parse(values.get(key) ?? '')).toEqual({
+      [body]: NOW,
+      'recent alert': NOW - 12 * hour + 1,
+    });
+    await expect(notify('QuotaBar', body)).resolves.toEqual({ status: 'skipped', reason: 'duplicate' });
+    expect(notificationPlugin.sendNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-arms an in-session notification after the clock moves backward', async () => {
+    const body = 'alert recorded before clock rollback';
+    const corrected = NOW - 2 * 3_600_000;
+    await expect(notify('QuotaBar', body)).resolves.toEqual({ status: 'sent' });
+    localStorage.setItem('claude-quota-notified', '{}'); // Exercise the in-memory guard on its own.
+    vi.setSystemTime(corrected);
+
+    await expect(notify('QuotaBar', body)).resolves.toEqual({ status: 'sent' });
+    expect(shouldNotify(body, corrected + 12 * 3_600_000 - 1)).toBe(false);
+    expect(shouldNotify(body, corrected + 12 * 3_600_000)).toBe(true);
+    expect(notificationPlugin.sendNotification).toHaveBeenCalledTimes(2);
+  });
+
   it('returns typed skipped outcomes for browser preview and recent duplicates', async () => {
     delete (globalThis as Record<string, unknown>).window;
     await expect(notify('QuotaBar', 'browser')).resolves.toEqual({

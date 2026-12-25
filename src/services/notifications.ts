@@ -87,9 +87,15 @@ function loadNotified() {
 
 type NotificationEligibility = 'eligible' | 'duplicate' | 'failure';
 
+function isRecentDelivery(deliveredAt: number, now: number): boolean {
+  // A clock correction can leave deliveries ahead of the current wall clock.
+  const age = now - deliveredAt;
+  return age >= 0 && age < NOTIFY_DEDUPE_WINDOW_MS;
+}
+
 function pruneDeliveredThisSession(now: number): void {
   for (const [body, deliveredAt] of deliveredThisSession) {
-    if (now - deliveredAt >= NOTIFY_DEDUPE_WINDOW_MS) {
+    if (!isRecentDelivery(deliveredAt, now)) {
       deliveredThisSession.delete(body);
     }
   }
@@ -97,18 +103,14 @@ function pruneDeliveredThisSession(now: number): void {
 
 function getNotificationEligibility(body: string, now: number): NotificationEligibility {
   pruneDeliveredThisSession(now);
-  const deliveredThisSessionAt = deliveredThisSession.get(body);
-  if (
-    typeof deliveredThisSessionAt === 'number'
-    && now - deliveredThisSessionAt < NOTIFY_DEDUPE_WINDOW_MS
-  ) {
+  if (deliveredThisSession.has(body)) {
     return 'duplicate';
   }
   const result = loadNotified();
   if (result.status === 'failure') return 'failure';
   const notified = result.status === 'value' ? result.value : {};
   const last = notified[body];
-  return typeof last === 'number' && now - last < NOTIFY_DEDUPE_WINDOW_MS
+  return typeof last === 'number' && isRecentDelivery(last, now)
     ? 'duplicate'
     : 'eligible';
 }
@@ -125,7 +127,7 @@ function commitNotificationDelivery(body: string, now: number): void {
   const notified = result.status === 'value' ? result.value : {};
   const next: Record<string, number> = { [body]: now };
   for (const [key, value] of Object.entries(notified)) {
-    if (typeof value === 'number' && now - value < NOTIFY_DEDUPE_WINDOW_MS) {
+    if (isRecentDelivery(value, now)) {
       next[key] = value;
     }
   }
