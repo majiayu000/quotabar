@@ -41,6 +41,23 @@ describe('validateReleaseVersions', () => {
     assert.equal(validateReleaseVersions(matchingSources(), '0.4.1'), '0.4.1');
   });
 
+  it('rejects empty identifiers and zero-padded numeric prerelease identifiers', () => {
+    for (const version of [
+      '1.2.3-01', '1.2.3-rc.01', '1.2.3-alpha..1', '1.2.3-.rc', '1.2.3-rc.',
+      '1.2.3+build..1', '1.2.3+.build', '1.2.3+build.',
+    ]) {
+      assert.throws(() => parseReleaseArguments(['--expected', version]), /semantic version/, version);
+      assert.throws(() => validateReleaseVersions(matchingSources(version)), /semantic version/, version);
+    }
+  });
+
+  it('accepts zero, hyphens, alphanumeric prereleases, and zero-padded build identifiers', () => {
+    for (const version of ['1.2.3-0', '1.2.3-alpha-1.01a', '1.2.3+001', '1.2.3-rc.1+sha.001']) {
+      assert.equal(parseReleaseArguments(['--expected', version]).expected, version);
+      assert.equal(validateReleaseVersions(matchingSources(version), version), version);
+    }
+  });
+
   it('rejects a mismatched manifest or expected version', () => {
     const sources = matchingSources();
     sources.set('src-tauri/tauri.conf.json', JSON.stringify({ version: '0.4.0' }));
