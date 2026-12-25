@@ -96,7 +96,7 @@ export function parseLcov(lcov, cwd) {
   const coverage = new Map();
   let current = null;
   let sawSource = false;
-  for (const line of lcov.split('\n')) {
+  for (const line of lcov.split(/\r?\n/)) {
     if (line.startsWith('SF:')) {
       const source = line.slice(3);
       if (!source) throw new Error('LCOV contains an empty SF record');
