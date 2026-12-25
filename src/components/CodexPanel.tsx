@@ -16,7 +16,7 @@ import type {
   CodexWeeklyValueEstimate,
   CodexWeeklyValueError,
 } from '../types/models';
-import { buildCodexQuotaWindows, codexWindowLabel, getCodexTrayUsedPercent, type QuotaWindowSummary } from '../services/provider_summary';
+import { buildCodexQuotaWindows, codexWindowIdentity, type CodexWindowRole, getCodexTrayUsedPercent, type QuotaWindowSummary } from '../services/provider_summary';
 import { getQuotaForecast, type QuotaForecastMap } from '../services/quota_forecast';
 import QuotaForecastLine from './QuotaForecastLine';
 import { canReportBonusReady } from '../services/bonus_ready';
@@ -442,8 +442,8 @@ export default function CodexPanel({
     }
     return null;
   };
-  const renderForecast = (window: CodexRateLimitWindow) => {
-    const forecast = getQuotaForecast(forecasts, { provider: 'codex', label: codexWindowLabel(window.windowMinutes) });
+  const renderForecast = (role: CodexWindowRole, window: CodexRateLimitWindow) => {
+    const forecast = getQuotaForecast(forecasts, codexWindowIdentity(role, window.windowMinutes));
     const pace = forecast ?? (window === officialWeeklyLimit && window === officialWeeklyWindow && !showingStaleLimits
       ? weeklyPaceForecast(displayedWeeklyQuota) : undefined);
     return pace ? <QuotaForecastLine forecast={pace} /> : null;
@@ -549,7 +549,7 @@ export default function CodexPanel({
                         <span>{formatResetAt(rateLimits.primary.resetsAt)}</span>
                       </div>
                     )}
-                    {!weeklyExhausted && (renderForecast(rateLimits.primary) ?? (() => {
+                    {!weeklyExhausted && (renderForecast('primary', rateLimits.primary) ?? (() => {
                       const pace = formatPaceText(
                         rateLimits.primary.usedPercent,
                         rateLimits.primary.resetsAt,
@@ -594,7 +594,7 @@ export default function CodexPanel({
                         <span>{formatResetAt(rateLimits.secondary.resetsAt)}</span>
                       </div>
                     )}
-                    {!weeklyExhausted && renderForecast(rateLimits.secondary)}
+                    {!weeklyExhausted && renderForecast('secondary', rateLimits.secondary)}
                     {renderWeeklyPace(rateLimits.secondary)}
                   </div>
                 )}

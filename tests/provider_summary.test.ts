@@ -11,10 +11,11 @@ import {
   getCursorAlertUsedPercent,
   getCodexTrayUsedPercent,
   getCursorTrayUsedPercent,
+  quotaResetRowKey,
   sortMostConstrained,
   sortUpcomingResets,
 } from '../src/services/provider_summary';
-import { recordQuotaRead } from '../src/services/quota_forecast';
+import { forecastQuotaWindows, getQuotaForecast, quotaWindowKey, recordQuotaRead, type QuotaHistory } from '../src/services/quota_forecast';
 import type { QuotaData } from '../src/types/models';
 
 describe('provider summary helpers', () => {
@@ -25,9 +26,64 @@ describe('provider summary helpers', () => {
       secondary: { windowMinutes: 120, usedPercent: 75, resetsAt: 7200 },
     });
     const history = recordQuotaRead({}, windows, 1_000);
-    expect(Object.fromEntries(Object.entries(history).map(([key, samples]) => [key, samples[0].usedPercent])))
-      .toEqual({ 'codex:90m': 25, 'codex:2h': 75 });
+    expect(windows.map((window) => [window.label, history[quotaWindowKey(window)][0].usedPercent]))
+      .toEqual([['90m', 25], ['2h', 75]]);
     expect([300, 1440, 9360, 10080].map(codexWindowLabel)).toEqual(['5h', '1d', '156h', 'Weekly']);
+  });
+
+  test.each([300, undefined])('isolates both slot forecasts when durations match (%s)', (minutes) => {
+    let history: QuotaHistory = {};
+    const read = (step: number) => buildCodexQuotaWindows({
+      connected: true,
+      primary: { windowMinutes: minutes, usedPercent: 50 + 5 * step, resetsAt: 3600 },
+      secondary: { windowMinutes: minutes, usedPercent: 10 + step, resetsAt: 3600 },
+    });
+    for (let step = 0; step < 4; step++) history = recordQuotaRead(history, read(step), step * 300_000);
+    const [primary, secondary] = read(3);
+    expect(primary.label).toBe(secondary.label);
+    expect(history[quotaWindowKey(primary)].map((s) => s.usedPercent)).toEqual([50, 55, 60, 65]);
+    expect(history[quotaWindowKey(secondary)].map((s) => s.usedPercent)).toEqual([10, 11, 12, 13]);
+    const forecasts = forecastQuotaWindows(history, 900_000);
+    expect(getQuotaForecast(forecasts, primary)?.kind).toBe('before_reset');
+    expect(getQuotaForecast(forecasts, secondary)?.kind).toBe('after_reset');
+  });
+
+  test('retains a secondary-only reading when the primary slot returns', () => {
+    const secondary = { windowMinutes: 300, usedPercent: 20, resetsAt: 3600 };
+    const first = buildCodexQuotaWindows({ connected: true, secondary });
+    const both = buildCodexQuotaWindows({ connected: true, primary: { ...secondary, usedPercent: 80 }, secondary });
+    const history = recordQuotaRead(recordQuotaRead({}, first, 1000), both, 2000);
+    expect(history[quotaWindowKey(both[0])].map((s) => s.at)).toEqual([2000]);
+    expect(history[quotaWindowKey(both[1])].map((s) => s.at)).toEqual([1000, 2000]);
+  });
+
+  test('starts a separate primary history when its duration changes', () => {
+    const first = buildCodexQuotaWindows({ connected: true, primary: { usedPercent: 20, resetsAt: 3600 } });
+    const next = buildCodexQuotaWindows({ connected: true, primary: { windowMinutes: 300, usedPercent: 30, resetsAt: 3600 } });
+    const history = recordQuotaRead(recordQuotaRead({}, first, 1000), next, 2000);
+    expect(history[quotaWindowKey(first[0])].map((s) => s.usedPercent)).toEqual([20]);
+    expect(history[quotaWindowKey(next[0])].map((s) => s.usedPercent)).toEqual([30]);
+  });
+
+  test('does not reuse an ambiguous label-only forecast for either Codex slot', () => {
+    const window = { windowMinutes: 300, usedPercent: 30, resetsAt: 3600 };
+    const both = buildCodexQuotaWindows({ connected: true, primary: window, secondary: window });
+    const legacy = { 'codex:5h': { kind: 'after_reset' as const, resetAtMs: 3_600_000 } };
+    for (const slot of both) expect(getQuotaForecast(legacy, slot)).toBeUndefined();
+    expect(getQuotaForecast(legacy, { provider: 'codex', label: '5h' })).toBe(legacy['codex:5h']);
+  });
+
+  test('keeps same-label legacy timeline resets distinct', () => {
+    const first = { provider: 'codex' as const, label: '5h', resetAtMs: 3_600_000 };
+    const second = { ...first, resetAtMs: 7_200_000 };
+    expect(new Set([quotaResetRowKey(first), quotaResetRowKey(second)]).size).toBe(2);
+  });
+
+  test('keeps a qualified timeline slot stable across reset-time updates', () => {
+    const window = { windowMinutes: 300, usedPercent: 10, resetsAt: 3600 };
+    const [primary, secondary] = buildCodexQuotaWindows({ connected: true, primary: window, secondary: window });
+    expect(new Set([quotaResetRowKey(primary), quotaResetRowKey(secondary)]).size).toBe(2);
+    expect(quotaResetRowKey({ ...primary, resetAtMs: 3_601_000 })).toBe(quotaResetRowKey(primary));
   });
 
   test('keeps no-data usage distinct from zero usage', () => {

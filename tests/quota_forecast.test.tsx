@@ -3,7 +3,7 @@ import { act, create } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { useQuotaForecasts } from '../src/hooks/use_quota_forecasts';
 import { defaultServiceMap } from '../src/services/app_state';
-import type { ProviderReadState } from '../src/services/provider_summary';
+import { buildCodexQuotaWindows, codexWindowIdentity, type ProviderReadState } from '../src/services/provider_summary';
 import QuotaForecastLine from '../src/components/QuotaForecastLine';
 import QuotaOverview from '../src/components/QuotaOverview';
 import { DEFAULT_QUOTA_DISPLAY } from '../src/services/quota_display';
@@ -188,7 +188,7 @@ describe('forecast history from provider reads', () => {
     let result: ReturnType<typeof useQuotaForecasts> = {};
     function Probe({ used, reads }: { used: number; reads: Record<string, ProviderReadState> }) {
       result = useQuotaForecasts(
-        [{ provider: 'codex', providerLabel: 'Codex', label: '5h', usedPercent: used, resetAtMs }],
+        buildCodexQuotaWindows({ connected: true, primary: { windowMinutes: 300, usedPercent: used, resetsAt: resetAtMs / 1000 } }),
         reads as ReturnType<typeof defaultServiceMap<ProviderReadState>>,
       );
       return null;
@@ -201,7 +201,7 @@ describe('forecast history from provider reads', () => {
       vi.setSystemTime(start + step * 5 * MINUTE);
       await act(async () => renderer.update(<Probe used={50 + step * 3} reads={reads(start + step * 5 * MINUTE)} />));
     }
-    expect(result[quotaWindowKey({ provider: 'codex', label: '5h' })]?.kind).toBe('before_reset');
+    expect(result[quotaWindowKey(codexWindowIdentity('primary', 300))]?.kind).toBe('before_reset');
 
     // A failed read keeps the last known data but must not show an estimate.
     await act(async () => renderer.update(<Probe used={62} reads={reads(start + 20 * MINUTE, 'HTTP 500')} />));

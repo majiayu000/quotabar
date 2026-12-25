@@ -7,7 +7,7 @@ import { listen } from '@tauri-apps/api/event';
 import { isMacOSPlatform } from '../services/app_state';
 import { backend, hasTauriBackend, type AnalysisCatalog, type AnalysisMetrics, type AnalysisRange, type AnalysisReport, type AnalysisSession, type AnalysisSpeed, type AnalysisTitle, type AnalysisView } from '../services/backend';
 import { getSavedTheme, saveTheme } from '../services/app_state';
-import { sortMostConstrained } from '../services/provider_summary';
+import { quotaWindowKey, sortMostConstrained } from '../services/provider_summary';
 import type { AppViewName } from '../services/provider_summary';
 import type { ThemeName } from './ThemeSelector';
 import '../styles/views.css';
@@ -343,7 +343,7 @@ export function WorkspaceQuotaCard({ provider, windows, onSelect, onRefresh }: {
   const loginNeeded = recovery?.requiresLogin === true;
   return <section className="analysis-quota-card" data-provider={provider.id}>
     <header><div className="analysis-provider-icon"><SourceIcon source={provider.id} /></div><div><h2>{provider.label}</h2><small>{recovery ? recovery.title : provider.loading ? t("Loading…") : !supported ? t("Local detection only") : provider.connected ? t("Quota synced") : t("No account detected")}</small></div></header>
-    {ownWindows.map((item) => <div className="analysis-quota-window" key={item.label}><div><span>{localizeLabel(item.label)}</span><strong>{remainingPercent(item.usedPercent)}% <small>{t("Remaining")}</small></strong></div><progress max={100} value={remainingPercent(item.usedPercent)} /><small>{item.resetAtMs ? formatResetTime(item.resetAtMs / 1000) : t("Reset time unavailable")}</small></div>)}
+    {ownWindows.map((item) => <div className="analysis-quota-window" key={quotaWindowKey(item)}><div><span>{localizeLabel(item.label)}</span><strong>{remainingPercent(item.usedPercent)}% <small>{t("Remaining")}</small></strong></div><progress max={100} value={remainingPercent(item.usedPercent)} /><small>{item.resetAtMs ? formatResetTime(item.resetAtMs / 1000) : t("Reset time unavailable")}</small></div>)}
     {recovery ? <QuotaRecovery provider={provider.id} read={provider.readState} hasData={ownWindows.length > 0} /> : !ownWindows.length && <p className="analysis-quota-unavailable">{!supported ? t("This version detects installations; subscription quota is not available yet.") : provider.loading ? t("Loading account quota…") : provider.connected ? t("Account connected; the provider did not supply quota windows.") : t("Sign in with the provider, then check account quota again.")}</p>}
     {provider.readState?.readAt && <small className="workspace-quota-read-time">{t("Last successful read {time}", { time: new Date(provider.readState.readAt).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) })}{" "}{recovery ? t(" · Data may be stale") : ''}</small>}
     <div className="workspace-quota-card-actions"><button className="analysis-text-button" onClick={() => onSelect(provider.id)}>{t("Account details →")}</button><button disabled={!onRefresh || provider.loading || cooling} onClick={() => onRefresh?.(provider.id)}>{cooling ? t("Waiting to retry") : provider.loading ? t("Loading…") : !supported ? t("Check again") : loginNeeded ? t("Signed in, check again") : t("Refresh quota")}</button></div>
@@ -689,7 +689,7 @@ export default function OverviewPanel({
             <button
               type="button"
               className={`quota-card overview-quota-row${index === 0 ? ' primary' : ''}`}
-              key={`${window.provider}-${window.label}`}
+              key={quotaWindowKey(window)}
               onClick={() => onProviderSelect(window.provider)}
               aria-label={t("Open {p0}: {p1}, {p2}% remaining", { p0: window.providerLabel, p1: localizeLabel(window.label), p2: remainingPercent(window.usedPercent) })}
             >

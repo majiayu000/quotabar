@@ -35,8 +35,24 @@ export interface QuotaWindowSummary {
   providerLabel: string;
   label: string;
   usedPercent: number;
+  /** Stable provider-supplied window identity when display labels can coincide. */
+  windowId?: string;
   resetLabel?: string;
   resetAtMs?: number;
+}
+
+export type QuotaWindowIdentity = Pick<QuotaWindowSummary, 'provider' | 'label' | 'windowId'>;
+export type CodexWindowRole = 'primary' | 'secondary';
+
+export function quotaWindowKey(window: QuotaWindowIdentity): string {
+  return `${window.provider}:${window.windowId ?? window.label}`;
+}
+
+/** A legacy timeline can contain two same-label resets at different times. */
+export function quotaResetRowKey(window: QuotaWindowIdentity & Pick<QuotaWindowSummary, 'resetAtMs'>): string {
+  return window.windowId == null
+    ? `${window.provider}-${window.label}-${window.resetAtMs}`
+    : quotaWindowKey(window);
 }
 
 export function isProviderTab(tab: AppViewName): tab is TrayServiceName {
@@ -139,18 +155,23 @@ export function codexWindowLabel(minutes?: number): string {
   return `${minutes}m`;
 }
 
+export function codexWindowIdentity(role: CodexWindowRole, minutes?: number): QuotaWindowIdentity {
+  return { provider: 'codex', windowId: `${role}:${minutes ?? 'unknown'}`, label: codexWindowLabel(minutes) };
+}
+
 export function buildCodexQuotaWindows(rateLimits: CodexRateLimits | null): QuotaWindowSummary[] {
   if (!rateLimits) return [];
-  return [rateLimits.primary, rateLimits.secondary]
-    .filter((window): window is NonNullable<typeof window> => Boolean(window))
-    .map((window) => ({
-      provider: 'codex' as const,
+  return (['primary', 'secondary'] as const).flatMap((role) => {
+    const window = rateLimits[role];
+    if (!window) return [];
+    return [{
+      ...codexWindowIdentity(role, window.windowMinutes),
       providerLabel: SERVICE_META.codex.label,
-      label: codexWindowLabel(window.windowMinutes),
       usedPercent: window.usedPercent,
       resetLabel: window.resetsAt ? formatResetTime(window.resetsAt, { expiredLabel: 'soon' }) : undefined,
       resetAtMs: resetAtMsFromValue(window.resetsAt),
-    }));
+    }];
+  });
 }
 
 export function getCodexTrayUsedPercent(rateLimits: CodexRateLimits | null): number | null {
