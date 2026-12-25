@@ -2,7 +2,7 @@ import { formatResetTime } from '../utils/quota_format';
 import { localizeLabel, t } from '../i18n';
 import { useLocale } from '../i18n/react';
 import type { QuotaWindowSummary } from '../services/provider_summary';
-import { sortUpcomingResets } from '../services/provider_summary';
+import { quotaResetRowKey, sortUpcomingResets } from '../services/provider_summary';
 import { SERVICE_META } from '../services/service_meta';
 
 interface ResetTimelineProps {
@@ -26,7 +26,7 @@ export default function ResetTimeline({ windows }: ResetTimelineProps) {
           return (
           <div
             className="timeline-row"
-            key={`${window.provider}-${localizeLabel(window.label)}-${window.resetAtMs}`}
+            key={quotaResetRowKey(window)}
             style={{ opacity: over ? 0.55 : 1 }}
           >
             <span className="timeline-name">

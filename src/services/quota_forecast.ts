@@ -1,5 +1,7 @@
 import { getLocale, t } from '../i18n';
-import type { QuotaWindowSummary } from './provider_summary';
+import { quotaWindowKey, type QuotaWindowIdentity, type QuotaWindowSummary } from './provider_summary';
+
+export { quotaWindowKey };
 
 /**
  * Exhaustion forecast from recent provider-reported readings.
@@ -34,10 +36,6 @@ export type QuotaForecast =
   | { kind: 'after_reset'; resetAtMs: number };
 
 export type QuotaForecastMap = Readonly<Record<string, QuotaForecast>>;
-
-export function quotaWindowKey(window: Pick<QuotaWindowSummary, 'provider' | 'label'>): string {
-  return `${window.provider}:${window.label}`;
-}
 
 function isValidSample(sample: QuotaSample): boolean {
   return Number.isFinite(sample.at)
@@ -164,7 +162,7 @@ export function formatForecastText(forecast: QuotaForecast | undefined, now: num
 
 export function getQuotaForecast(
   forecasts: QuotaForecastMap | undefined,
-  window: Pick<QuotaWindowSummary, 'provider' | 'label'>,
+  window: QuotaWindowIdentity,
 ): QuotaForecast | undefined {
   return forecasts?.[quotaWindowKey(window)];
 }

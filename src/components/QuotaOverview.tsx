@@ -1,7 +1,7 @@
 import { localizeLabel, getLocale, t } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { useEffect, useState, type CSSProperties } from 'react';
-import type { ProviderSummary, QuotaWindowSummary } from '../services/provider_summary';
+import { quotaWindowKey, type ProviderSummary, type QuotaWindowSummary } from '../services/provider_summary';
 import type { TrayServiceName } from '../services/tray_visibility';
 import type { QuotaDisplay } from '../services/quota_display';
 import { formatResetTime, getProgressStyle, remainingPercent } from '../utils/quota_format';
@@ -88,7 +88,7 @@ export default function QuotaOverview({ summaries, windows, forecasts, display, 
           {visibleWindows.map((window) => {
             const value = remainingPercent(window.usedPercent);
             const reset = window.resetAtMs ? formatResetTime(window.resetAtMs / 1000, { expiredLabel: t("Resetting soon") }) : null;
-            return <div className="quota-window" key={window.label}>
+            return <div className="quota-window" key={quotaWindowKey(window)}>
               <div className="quota-window-label"><span>{windowName(window.label)}</span><span>{caption} {value}%</span></div>
               <div className="quota-window-track" role="progressbar" aria-label={t("{p0} {p1} {p2} quota", { p0: summary.label, p1: windowName(window.label), p2: caption })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`${caption} ${value}%${stale ? t(", last known data") : ''}`}>
                 <span style={{ width: `${value}%`, background: getProgressStyle(window.usedPercent).background }} />
