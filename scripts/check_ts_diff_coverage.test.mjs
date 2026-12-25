@@ -206,6 +206,25 @@ describe('dependencies and end-to-end check', () => {
     assert.throws(() => failedDependencies.loadDiff('main'), /git diff failed: bad ref/);
   });
 
+
+  it('reads Windows LCOV line endings without changing thresholds or validation', () => {
+    const dependencies = {
+      cwd: '/repo',
+      verifyBase: () => {},
+      loadDiff: () => '+++ b/src/a.ts\n@@ -0,0 +1,2 @@',
+      loadLcov: () => [
+        'SF:src\\a.ts', 'DA:1,3,checksum', 'DA:2,0', 'end_of_record', '',
+      ].join('\r\n'),
+      writeLine: () => {},
+    };
+    const args = ['--base', 'main', '--lcov', 'coverage/lcov.info'];
+    assert.deepEqual(runCheck([...args, '--minimum', '50'], dependencies).overall,
+      { covered: 1, measurable: 2, percentage: 50 });
+    assert.throws(() => runCheck([...args, '--minimum', '51'], dependencies), /50.00% is below 51%/);
+    assert.throws(() => parseLcov('SF:src/a.ts\r\nend_of_record\r\nDA:2,1\r\n', '/repo'), /before SF/);
+    assert.throws(() => parseLcov('SF:src/a.ts\r\nDA:2,invalid\r\n', '/repo'), /malformed LCOV DA/);
+  });
+
   it('runs the complete checker and emits a summary', () => {
     const output = [];
     const dependencies = {
