@@ -222,7 +222,7 @@ describe('live bilingual rendering', () => {
     setLanguagePreference('zh-CN');
     await act(async () => { renderer = create(createElement(CodexPanel, { autoRefreshIntervalMs: 0, showCostSummary: false })); });
     const card = () => renderer!.root.findByProps({ className: 'quota-card weekly-value-card' });
-    const copy = () => card().findByProps({ className: 'quota-pace warning' }).children.join('');
+    const copy = () => card().findByType('details').findByProps({ className: 'quota-pace warning' }).children.join('');
     expect(copy()).toBe(missingPrices
       ? '缺少 gpt-reserve 的价格，暂时无法计算每周估值。'
       : '暂时无法计算每周估值，请展开诊断详情查看原因。');
