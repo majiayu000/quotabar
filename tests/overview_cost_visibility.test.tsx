@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import OverviewPanel, { AnalysisApp, AnalysisSessionName, SessionSourceEvidence, analysisCostLabel, dailyInsight } from '../src/components/OverviewPanel';
-import { setLanguagePreference } from '../src/i18n';
+import { getLocale, setLanguagePreference } from '../src/i18n';
 import { backend, type AnalysisReport, type AnalysisSession } from '../src/services/backend';
 import type { CostDailySeries, CostOverview } from '../src/types/models';
 import ActionButtons from '../src/components/ActionButtons';
@@ -114,6 +114,31 @@ function textOf(node: ReactTestRenderer['root'] | string): string {
 }
 
 describe('Analysis window', () => {
+  it.each(['UTC', 'Asia/Tokyo'])('renders both read clocks in %s', async (timezone) => {
+    const generatedAt = '2026-07-01T00:30:00Z';
+    vi.setSystemTime(new Date(generatedAt));
+    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.spyOn(backend, 'analysisSource').mockResolvedValue('all');
+    vi.spyOn(backend, 'analysisCatalog').mockResolvedValue({ sources: [], diagnostics: [] });
+    vi.spyOn(backend, 'analysisReport').mockResolvedValue({
+      ...analysisReport(0), since: '2026-07-01', until: '2026-07-01', timezone, generated_at: generatedAt,
+    });
+    const expected = new Intl.DateTimeFormat(getLocale(), {
+      timeZone: timezone, hour: '2-digit', minute: '2-digit',
+    }).format(new Date(generatedAt));
+    const normalize = (value: string) => value.replace(/[\u00a0\u202f]/g, ' ');
+    let renderer!: ReactTestRenderer;
+    try {
+      await act(async () => { renderer = create(createElement(AnalysisApp)); });
+      const daily = textOf(renderer.root.findByProps({ className: 'workspace-daily-title' }));
+      const footer = textOf(renderer.root.findByProps({ className: 'analysis-footer' }));
+      expect(normalize(daily)).toContain(normalize(`As of ${expected} · ${timezone}`));
+      expect(normalize(footer)).toContain(normalize(`Last read ${expected} · ${timezone}`));
+    } finally {
+      await act(async () => renderer?.unmount());
+    }
+  });
+
   it('renders the overview when the backend reports the local timezone', async () => {
     vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
     vi.spyOn(backend, 'analysisSource').mockResolvedValue('all');
