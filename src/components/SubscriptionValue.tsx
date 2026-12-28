@@ -47,9 +47,10 @@ export function useSubscriptionValueReport(month: ValueMonth, refresh: number, e
     const controller = new AbortController();
     backend.analysisReport('all', range, query, controller.signal).then(
       (report) => {
+        if (cancelled) return;
         fresh = true;
         valueCache.set(key, { report, fetchedAt: Date.now(), refresh });
-        if (!cancelled) setState((current) => ({ ...current, [key]: { report, loading: false } }));
+        setState((current) => ({ ...current, [key]: { report, loading: false } }));
       },
       (reason) => { if (!cancelled) setState((current) => ({ ...current, [key]: { report: current[key]?.report, error: String(reason), loading: false } })); },
     );
