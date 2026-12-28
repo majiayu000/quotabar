@@ -242,6 +242,13 @@ export function dailyInsight(report: AnalysisReport, date: string) {
   return { date, sources, totalTokens, records, costUsd, costLabel, costStatus, incomplete, readIncomplete };
 }
 
+function reportReadClock(report: Pick<AnalysisReport, 'generated_at' | 'timezone'>) {
+  const options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' };
+  if (report.timezone !== 'local') options.timeZone = report.timezone;
+  try { return new Intl.DateTimeFormat(getLocale(), options).format(new Date(report.generated_at)); }
+  catch { return '—'; }
+}
+
 function dateInTimezone(timezone: string) {
   const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit', day: '2-digit' };
   if (timezone !== 'local') options.timeZone = timezone;
@@ -256,7 +263,7 @@ function DailyInsight({ report, date, today, resetLabel, onReset, onExplore }: {
   useLocale();
   const insight = dailyInsight(report, date);
   const isToday = date === today;
-  const updatedAt = new Date(report.generated_at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
+  const updatedAt = reportReadClock(report);
   return <div className="workspace-daily-insight" aria-label={t("{p0} usage summary", { p0: date })}>
     <div className="workspace-daily-title"><div><small>{isToday ? t("Today so far") : date}</small><span>{isToday ? t("As of {p0} · {p1}", { p0: updatedAt, p1: report.timezone }) : t("Selected date · {p0}", { p0: report.timezone })}</span></div>{resetLabel && <button onClick={onReset}>{resetLabel}</button>}</div>
     <div className="workspace-daily-metrics"><div><small>{t("API equivalent")}</small><strong>{insight.costLabel}</strong><span>{t("Estimated from local logs")}</span></div><div><small>Tokens</small><strong title={number(insight.totalTokens)}>{insight.readIncomplete && insight.totalTokens === 0 ? '—' : `${insight.readIncomplete ? '≥ ' : ''}${compactNumber(insight.totalTokens)}`}</strong><span>{t("{p0} records", { p0: number(insight.records) })}</span></div><div><small>{t("Pricing status")}</small><strong className={insight.incomplete ? 'incomplete' : ''}>{DAILY_COST_STATUS()[insight.costStatus]}</strong><span>{t("Not a subscription bill")}</span></div></div>
@@ -629,7 +636,7 @@ export function AnalysisApp({ visible = true, providerContent, providerView, the
           </>}
         </>}
       </>}
-    </div><footer className="analysis-footer"><span>{malformedRecords > 0 ? <span className="workspace-quality" role="alert"><button onClick={() => setInfo('quality')}>{t("Incomplete records ·")}{" "}{number(malformedRecords)} {t("parse failures; view details ↗")}</button></span> : t("Local statistics")}</span><span>{report ? t("Last read {p0} · {p1}", { p0: new Date(report.generated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), p1: report.timezone }) : rangeLabel} {t("· Quota is independent of historical usage")}</span></footer></main>
+    </div><footer className="analysis-footer"><span>{malformedRecords > 0 ? <span className="workspace-quality" role="alert"><button onClick={() => setInfo('quality')}>{t("Incomplete records ·")}{" "}{number(malformedRecords)} {t("parse failures; view details ↗")}</button></span> : t("Local statistics")}</span><span>{report ? t("Last read {p0} · {p1}", { p0: reportReadClock(report), p1: report.timezone }) : rangeLabel} {t("· Quota is independent of historical usage")}</span></footer></main>
     <dialog ref={infoDialog} className="workspace-dialog" aria-label={t("About the data")} onCancel={() => setInfo(null)}><button className="workspace-close" aria-label={t("Close data explanation")} onClick={() => setInfo(null)}>×</button><span className="workspace-eyebrow">{t("About the data")}</span><h2>{info === 'quality' ? t("Record completeness") : t("What do these numbers mean?")}</h2>{info === 'quality' ? <><p>{t("Some records could not be parsed, so usage may be incomplete. Check and fix the source records, then refresh.")}</p>{report?.summaries.filter((row) => row.summary.parse_error_entries > 0).map((row) => <p key={row.source}>{row.source} · {number(row.summary.parse_error_entries)} {t("parse failures")}</p>)}<button className="workspace-primary" onClick={() => { setInfo(null); navigate('sources'); }}>{t("View data sources")}</button></> : <><p>{t("Token totals use source-reported values without counting reasoning or cache subtotals twice.")}</p><p>{t("API-equivalent estimates express the reference value of usage, not subscription bills. ≈ means reference pricing, ≥ means the known portion, and — means no price is available.")}</p><p>{t("Cache hit rate includes sources with cache statistics and is weighted by input volume.")}</p><p>{t("Parsed records count successfully read usage entries, not sessions or hours worked.")}</p></>}</dialog>
     <dialog ref={shareDialog} className="workspace-dialog" aria-label={t("Usage summary")} onCancel={() => setShareOpen(false)}><button className="workspace-close" aria-label={t("Close summary")} onClick={() => setShareOpen(false)}>×</button><span className="workspace-eyebrow">{t("Export preview")}</span><h2>{shareKind === 'value' ? t("Your subscription value") : t("Your usage summary")}</h2><p>{t("Saved locally without publishing. Summaries exclude session titles, project paths and account details.")}</p>
       <div className="analysis-ranges workspace-share-kind" aria-label={t("Summary type")}><button aria-pressed={shareKind === 'usage'} disabled={!report} onClick={() => { setShareKind('usage'); setSavedExport(null); }}>{t("Usage summary")}</button><button aria-pressed={shareKind === 'value'} onClick={() => { setShareKind('value'); setSavedExport(null); }}>{t("Subscription value")}</button></div>
