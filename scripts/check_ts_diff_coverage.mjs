@@ -107,7 +107,9 @@ export function parseLcov(lcov, cwd) {
       if (!current) throw new Error('LCOV DA record appears before SF');
       const match = /^DA:(\d+),(\d+)(?:,.*)?$/.exec(line);
       if (!match) throw new Error(`malformed LCOV DA record: ${line}`);
-      coverage.get(current).set(Number(match[1]), Number(match[2]));
+      const lines = coverage.get(current);
+      const lineNumber = Number(match[1]);
+      lines.set(lineNumber, (lines.get(lineNumber) ?? 0) + Number(match[2]));
     } else if (line === 'end_of_record') {
       current = null;
     }
