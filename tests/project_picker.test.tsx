@@ -18,6 +18,41 @@ afterAll(() => {
   delete (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT;
 });
 
+describe('project picker path search', () => {
+  it('matches displayed and full paths while selecting the original backend key', async () => {
+    vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    const mac = '/Users/lee/work%20space/alpha';
+    const linux = '/home/li/work/bravo';
+    const win = 'C:\\Users\\Dev\\work\\charlie';
+    const suffix = 'folder/'.repeat(12) + 'delta';
+    const long = '/home/li/' + suffix;
+    const onChange = vi.fn();
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(ProjectPicker, {
+        report: { ...report, available_projects: [mac, linux, win, long] }, value: 'all', onChange,
+      }));
+    });
+    try {
+      await act(async () => renderer.root.findByProps({ className: 'project-picker-trigger' }).props.onClick());
+      const search = (query: string) => act(async () => renderer.root.findByType('input').props.onChange({ target: { value: query } }));
+      const longTitle = renderer.root.findByProps({ title: long }).findByType('small').children.join('');
+      for (const [query, title] of [
+        ['  ~/WORK/BRAVO ', linux], ['~\\work\\charlie', win], ['~/' + suffix, long],
+        [longTitle, long], ['/home/li/work/bravo', linux], ['~/work space/alpha', decodeURIComponent(mac)],
+      ]) {
+        await search(query);
+        const matches = renderer.root.findAllByProps({ className: 'project-picker-option' }).slice(1);
+        expect(matches.map((item) => item.props.title)).toEqual([title]);
+      }
+      await act(async () => renderer.root.findByProps({ title: decodeURIComponent(mac) }).props.onClick());
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(mac);
+    } finally {
+      await act(async () => renderer.unmount());
+    }
+  });
+});
+
 describe('project picker focus containment', () => {
   it('enters at the last option on ArrowUp from search and wraps in both directions', async () => {
     const search = {};
