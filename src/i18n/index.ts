@@ -33,11 +33,12 @@ export function setLanguagePreference(value: LanguagePreference): boolean {
   return saved;
 }
 
-function readPreference(): LanguagePreference {
+function readPreference(fromStorageEvent = false): LanguagePreference {
   const result = readStorageValue(LANGUAGE_STORAGE_KEY, (raw): LanguagePreference => {
     if (raw !== 'system' && raw !== 'en' && raw !== 'zh-CN') throw new Error('Invalid language preference');
     return raw;
-  }, { notifyUser: true });
+  }, { notifyUser: true, refreshFromStorage: fromStorageEvent });
+  if (fromStorageEvent && result.status === 'failure') return preference;
   return result.status === 'value' ? result.value : 'system';
 }
 
@@ -45,7 +46,7 @@ function readPreference(): LanguagePreference {
 export function initializeI18n(): () => void {
   applyPreference(readPreference());
   const onStorage = (event: StorageEvent) => {
-    if (event.key === LANGUAGE_STORAGE_KEY || event.key === null) applyPreference(readPreference());
+    if (event.key === LANGUAGE_STORAGE_KEY || event.key === null) applyPreference(readPreference(true));
   };
   const onSystemLanguage = () => { if (preference === 'system') applyPreference('system'); };
   window.addEventListener('storage', onStorage);
