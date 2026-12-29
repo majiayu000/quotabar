@@ -152,9 +152,9 @@ fn smooth_step(edge0: f32, edge1: f32, x: f32) -> f32 {
 }
 
 fn usage_color(used_percent: u8) -> (u8, u8, u8) {
-    if used_percent >= 80 {
+    if used_percent >= 95 {
         (239, 68, 68)
-    } else if used_percent >= 50 {
+    } else if used_percent >= 80 {
         (245, 158, 11)
     } else {
         (34, 197, 94)
@@ -603,9 +603,10 @@ mod tests {
 
     #[test]
     fn usage_color_matches_ui_thresholds() {
-        assert_eq!(usage_color(49), (34, 197, 94));
-        assert_eq!(usage_color(50), (245, 158, 11));
-        assert_eq!(usage_color(79), (245, 158, 11));
-        assert_eq!(usage_color(80), (239, 68, 68));
+        assert_eq!(usage_color(50), (34, 197, 94));
+        assert_eq!(usage_color(79), (34, 197, 94));
+        assert_eq!(usage_color(80), (245, 158, 11));
+        assert_eq!(usage_color(94), (245, 158, 11));
+        assert_eq!(usage_color(95), (239, 68, 68));
     }
 }
