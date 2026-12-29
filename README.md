@@ -289,7 +289,7 @@ macOS:
 - Download the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`).
 - Open the disk image, copy QuotaBar to Applications, then open QuotaBar.
 - Or install it with Homebrew: `brew install --cask majiayu000/tap/quotabar`.
-  Update with `brew upgrade --cask quotabar`. The cask in
+  Update with `brew upgrade --cask majiayu000/tap/quotabar`. The cask in
   [majiayu000/homebrew-tap](https://github.com/majiayu000/homebrew-tap) is
   bumped after each release; `brew info --cask majiayu000/tap/quotabar` shows
   the version it installs.
