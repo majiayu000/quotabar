@@ -29,6 +29,28 @@ afterAll(() => {
 });
 
 describe('provider status UI', () => {
+  it.each([
+    ['2026-12-01T00:29:00Z', 'Resets in 29m'],
+    ['2026-12-02T12:00:00Z', 'Resets in 1d 12h'],
+    ['2026-12-01T00:00:00Z', 'Resetting soon'],
+  ])('shows the Cursor reset countdown for %s', async (resetAt, expected) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
+    let renderer: ReactTestRenderer | undefined;
+    try {
+      vi.spyOn(backend, 'getCursorInfo').mockResolvedValue({ connected: true, percentage: 42, resetAt });
+      await act(async () => {
+        renderer = create(createElement(CursorPanel, {
+          autoRefreshIntervalMs: 0, showCostSummary: false, sections: hiddenSections,
+        }));
+      });
+      expect(renderedText(renderer!)).toContain(expected);
+    } finally {
+      if (renderer) await act(async () => renderer!.unmount());
+      vi.useRealTimers();
+    }
+  });
+
   it('shows remaining quota consistently in overview values and progress bars', async () => {
     let renderer!: ReactTestRenderer;
     await act(async () => {
