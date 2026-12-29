@@ -89,6 +89,18 @@ it('asks for Claude login and lets the user explicitly recheck without showing q
   expect(refresh).toHaveBeenCalledWith('claude');
 });
 
+it.each(['en', 'zh-CN'] as const)('matches throttling guidance to the provider refresh policy in %s', (locale) => {
+  setLanguagePreference(locale);
+  for (const [provider, error] of [
+    ['codex', 'API error: 429 Too Many Requests'],
+    ['cursor', 'Cursor API error: 429 Too Many Requests'],
+    ['grok', 'Grok billing API error: 429 Too Many Requests'],
+  ] as const) {
+    expect(quotaRecovery(provider, error)?.description).toContain(locale === 'en' ? 'retry on the refresh schedule' : '按刷新周期自动重试');
+  }
+  expect(quotaRecovery('claude', 'API error: 429 Too Many Requests')?.description).toContain(locale === 'en' ? 'retry manually' : '手动重试');
+});
+
 it('distinguishes Grok local expiry from API auth rejection and describes automatic recovery', () => {
   expect(quotaRecovery('grok', 'Grok session expired.')?.title).toBe('Session expired');
   const rejected = quotaRecovery('grok', 'Grok authentication failed (401/403).');
