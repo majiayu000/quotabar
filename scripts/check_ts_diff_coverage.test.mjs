@@ -103,6 +103,21 @@ describe('parseLcov', () => {
     assert.equal(parsed.get('src/d.ts').get(4), 1);
   });
 
+  it('combines hits across trace records for the same changed line in either order', () => {
+    const cwd = '/repo';
+    const changed = parseUnifiedDiff('+++ b/src/a.ts\n@@ -0,0 +2 @@');
+    for (const [first, second] of [[3, 0], [0, 3], [1, 2], [0, 0]]) {
+      const trace = [
+        'TN:first', 'SF:src/a.ts', `DA:2,${first}`, 'end_of_record',
+        'TN:second', 'SF:./src/a.ts', `DA:2,${second}`, 'end_of_record',
+      ].join('\n');
+      const coverage = parseLcov(trace, cwd);
+      assert.equal(coverage.get('src/a.ts').get(2), first + second);
+      assert.equal(evaluateCoverage(changed, coverage, 0, new Map()).overall.covered,
+        first + second > 0 ? 1 : 0);
+    }
+  });
+
   it('rejects malformed or unsafe LCOV', () => {
     const invalid = [
       ['', /no source records/],
