@@ -261,7 +261,6 @@ export default function CodexPanel({
     try {
       setLoading(true);
       setError(null);
-      setRateLimitsError(null);
       void fetchWeeklyQuota();
 
       const [info, limits, credits] = await Promise.all([
@@ -277,9 +276,9 @@ export default function CodexPanel({
       onReadResult?.(limits.error ?? info.error ?? (limits.connected && (limits.primary || limits.secondary) ? null : t("Quota unavailable")));
       setResetCredits(credits);
 
+      setRateLimitsError(limits.error ?? null);
       if (limits.error) {
         setError(limits.error);
-        setRateLimitsError(limits.error);
       } else {
         if (info.error) {
           setError(info.error);
@@ -549,7 +548,7 @@ export default function CodexPanel({
                         <span>{formatResetAt(rateLimits.primary.resetsAt)}</span>
                       </div>
                     )}
-                    {!weeklyExhausted && (renderForecast('primary', rateLimits.primary) ?? (() => {
+                    {!showingStaleLimits && !weeklyExhausted && (renderForecast('primary', rateLimits.primary) ?? (() => {
                       const pace = formatPaceText(
                         rateLimits.primary.usedPercent,
                         rateLimits.primary.resetsAt,
@@ -594,7 +593,7 @@ export default function CodexPanel({
                         <span>{formatResetAt(rateLimits.secondary.resetsAt)}</span>
                       </div>
                     )}
-                    {!weeklyExhausted && renderForecast('secondary', rateLimits.secondary)}
+                    {!showingStaleLimits && !weeklyExhausted && renderForecast('secondary', rateLimits.secondary)}
                     {renderWeeklyPace(rateLimits.secondary)}
                   </div>
                 )}
