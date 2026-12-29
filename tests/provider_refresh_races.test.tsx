@@ -709,6 +709,11 @@ describe('Codex weekly pace', () => {
 });
 
 describe('Grok period value', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-08-26T12:00:00Z'));
+  });
+
   async function render_grok(data: GrokData): Promise<ReactTestRenderer> {
     vi.spyOn(backend, 'getGrokInfo').mockResolvedValue(data);
     let renderer!: ReactTestRenderer;
@@ -830,6 +835,7 @@ describe('Grok period value', () => {
   });
 
   it('shows a scaled Grok pool estimate when inference pricing coverage is incomplete', async () => {
+    vi.setSystemTime(new Date('2026-09-09T12:00:00Z'));
     const renderer = await render_grok({
       connected: true,
       percentage: 58,
