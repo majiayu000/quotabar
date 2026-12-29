@@ -1,3 +1,4 @@
+import tauriConfig from '../src-tauri/tauri.conf.json';
 import { StrictMode, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 
@@ -222,12 +223,22 @@ afterEach(() => {
 });
 
 describe('fatal entry wiring', () => {
-  it('opens the original popover for the Tray route without workspace styling', async () => {
-    await start_entry({ search: '?window=tray' });
-    const rendered = entry.render.mock.calls[0][0] as ReactElement<{ children: ReactElement<{ workspace: boolean }> }>;
-    expect(rendered.props.children.props.workspace).toBe(false);
-    expect(document.documentElement.classList.add).not.toHaveBeenCalled();
-  });
+  it.each([['main', false], ['analysis', true]] as const)(
+    'boots the configured %s window in the matching interface',
+    async (label, workspace) => {
+      const windowConfig = tauriConfig.app.windows.find((item) => item.label === label);
+      if (!windowConfig?.url) throw new Error(`Missing launch URL for ${label}`);
+      const { search } = new URL(windowConfig.url, 'https://quotabar.test/');
+      await start_entry({ search });
+      const rendered = entry.render.mock.calls[0][0] as ReactElement<{ children: ReactElement<{ workspace: boolean }> }>;
+      expect(rendered.props.children.props.workspace).toBe(workspace);
+      if (workspace) {
+        expect(document.documentElement.classList.add).toHaveBeenCalledWith('analysis-document');
+      } else {
+        expect(document.documentElement.classList.add).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it('registers both global listeners and renders the existing React root once', async () => {
     const driver = await start_entry();
