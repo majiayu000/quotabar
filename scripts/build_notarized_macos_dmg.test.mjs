@@ -66,7 +66,9 @@ if [ "$count" -lt "\${FAILED_STAPLES:-0}" ]; then
 fi
 echo "stapled"
 `,
-  codesign: `echo "codesign $*" >> "$STUB_ROOT/calls.log"\n`,
+  codesign: `echo "codesign $*" >> "$STUB_ROOT/calls.log"
+exit "\${SIGN_EXIT:-0}"
+`,
   du: `printf '30\\t%s\\n' "$2"\n`,
   sleep: `echo "sleep $1" >> "$STUB_ROOT/calls.log"\n`,
 };
@@ -146,8 +148,17 @@ describe('build_notarized_macos_dmg.sh', { skip: process.platform === 'win32' },
     assert.ok(signing, 'codesign must run after repacking');
     assert.match(signing, /--keychain test\.keychain/);
     assert.match(signing, /--sign Test Identity/);
-    assert.ok(signing.endsWith(DMG));
+    assert.ok(signing.endsWith('/repacked/QuotaBar.dmg'));
+    assert.equal(result.dmg, 'repacked');
     assert.ok(result.calls.lastIndexOf('hdiutil convert') < result.calls.indexOf(signing));
+  });
+
+  it('keeps the original DMG when re-signing the replacement fails', SLOW, () => {
+    const result = run({ VALIDATE_EXIT: '65', SIGN_EXIT: '23' });
+    assert.equal(result.status, 23);
+    assert.equal(result.count('codesign'), 1);
+    assert.equal(result.dmg, 'original');
+    assert.ok(result.mountsBalanced);
   });
 
   it('retries the staple and logs each stapler error', SLOW, () => {

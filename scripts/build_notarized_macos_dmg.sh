@@ -80,11 +80,12 @@ unmount_dmg
 
 # Converting drops the DMG signature. The workflow's next step verifies this
 # signature, then notarizes and staples the DMG itself.
-compressed_dmg="$work_dir/compressed.dmg"
+mkdir -p "$work_dir/repacked"
+compressed_dmg="$work_dir/repacked/${dmg_path##*/}"
 hdiutil convert "$writable_dmg" -format UDZO -imagekey zlib-level=9 -o "$compressed_dmg" >/dev/null
-mv -f "$compressed_dmg" "$dmg_path"
 codesign --force --timestamp \
   --keychain "$QUOTABAR_SIGNING_KEYCHAIN" \
   --sign "$APPLE_SIGNING_IDENTITY" \
-  "$dmg_path"
+  "$compressed_dmg"
+mv -f "$compressed_dmg" "$dmg_path"
 echo "Stapled the app and re-signed $dmg_path"
