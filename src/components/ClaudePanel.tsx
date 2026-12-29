@@ -96,7 +96,9 @@ export default function ClaudePanel({
                   label={t("5-hour quota")}
                   percentage={quota.session.percentage}
                   resetsIn={formatClaudeResetTime(quota.session.resetTime)}
-                  pace={sessionForecast.pace ?? formatPaceText(quota.session.percentage, quota.session.resetTime, SESSION_WINDOW_MINUTES)}
+                  pace={sessionForecast.pace ?? (!error && !loading
+                    ? formatPaceText(quota.session.percentage, quota.session.resetTime, SESSION_WINDOW_MINUTES)
+                    : null)}
                   paceWarning={sessionForecast.paceWarning}
                 />
               ) : (
