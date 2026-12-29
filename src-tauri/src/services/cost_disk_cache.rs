@@ -62,11 +62,16 @@ fn default_cache_dir() -> Option<PathBuf> {
 }
 
 fn snapshot_path(base_dir: &Path, cache_key: &str) -> PathBuf {
-    let file_name: String = cache_key
-        .chars()
-        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
-        .collect();
-    base_dir.join(format!("cost-{file_name}.json"))
+    // Encode every byte, including its case, so distinct keys remain distinct
+    // on case-insensitive filesystems. Do not reuse ambiguous legacy names.
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut name = String::from("cost-key1-");
+    for byte in cache_key.bytes() {
+        name.push(HEX[(byte >> 4) as usize] as char);
+        name.push(HEX[(byte & 0xf) as usize] as char);
+    }
+    name.push_str(".json");
+    base_dir.join(name)
 }
 
 pub fn read_snapshot<T: DeserializeOwned>(cache_key: &str) -> Option<(Duration, T)> {
@@ -242,17 +247,25 @@ mod tests {
             &versioned_key(&["daily", "claude", "30", "USD", "local"]),
         );
         assert_ne!(overview, daily);
-        let overview_name = overview
-            .file_name()
-            .and_then(|name| name.to_str())
-            .expect("file name");
-        assert!(overview_name.starts_with("cost-v2-app"));
-        let ccstats_file_token: String = CCSTATS_VERSION
-            .chars()
-            .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
-            .collect();
-        assert!(overview_name.contains(&format!("ccstats{ccstats_file_token}")));
-        assert!(overview_name.contains("claude-USD-local"));
+        assert_eq!(overview.parent(), Some(base.as_path()));
+        assert_eq!(
+            snapshot_path(&base, "A/a"),
+            base.join("cost-key1-412f61.json"),
+        );
+    }
+
+    #[test]
+    fn opposite_timezone_offsets_keep_independent_disk_payloads() {
+        let base = temp_base();
+        let west = versioned_key(&["claude", "USD", "Etc/GMT+5"]);
+        let east = versioned_key(&["claude", "USD", "Etc/GMT-5"]);
+        write_snapshot_in(&base, &west, &17_i64);
+        write_snapshot_in(&base, &east, &93_i64);
+        for (key, expected) in [(&west, 17_i64), (&east, 93_i64)] {
+            let (_, actual): (Duration, i64) = read_snapshot_in(&base, key).expect("own snapshot");
+            assert_eq!(actual, expected);
+        }
+        let _cleanup = std::fs::remove_dir_all(base);
     }
 
     #[test]
