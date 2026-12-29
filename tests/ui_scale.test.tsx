@@ -83,6 +83,50 @@ describe('interface size', () => {
     expect(state.scale).toBe(1.5);
     expect(store.get(UI_SCALE_KEY)).toBe('1.5');
   });
+  it('keeps the applied zoom on a failed cross-window read but resets it on a confirmed removal', async () => {
+    store.set(UI_SCALE_KEY, '1.5');
+    await mount();
+    const getItem = vi.spyOn(localStorage, 'getItem');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      getItem.mockImplementationOnce(() => { throw new Error('read unavailable'); });
+      await act(async () => { events.dispatchEvent(Object.assign(new Event('storage'), { key: UI_SCALE_KEY })); });
+      expect(state.scale).toBe(1.5);
+      expect(native.setZoom).toHaveBeenCalledTimes(1);
+      expect(store.get(UI_SCALE_KEY)).toBe('1.5');
+
+      store.delete(UI_SCALE_KEY);
+      await act(async () => { events.dispatchEvent(Object.assign(new Event('storage'), { key: null })); });
+      expect(state.scale).toBe(1);
+      expect(native.setZoom).toHaveBeenLastCalledWith(1);
+      expect(store.has(UI_SCALE_KEY)).toBe(false);
+    } finally {
+      getItem.mockRestore();
+      log.mockRestore();
+    }
+  });
+  it('does not cancel a pending user zoom when a cross-window preference cannot be read', async () => {
+    await mount();
+    let resolve!: () => void;
+    native.setZoom.mockImplementationOnce(() => new Promise<void>((done) => { resolve = done; }));
+    let change!: Promise<void>;
+    await act(async () => { change = state.changeScale(1.25); });
+    const getItem = vi.spyOn(localStorage, 'getItem');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      getItem.mockImplementationOnce(() => { throw new Error('read unavailable'); });
+      await act(async () => { events.dispatchEvent(Object.assign(new Event('storage'), { key: null })); });
+      expect(state.busy).toBe(true);
+      expect(native.setZoom).toHaveBeenCalledTimes(2);
+      await act(async () => { resolve(); await change; });
+      expect(state.scale).toBe(1.25);
+      expect(store.get(UI_SCALE_KEY)).toBe('1.25');
+      expect(state.busy).toBe(false);
+    } finally {
+      getItem.mockRestore();
+      log.mockRestore();
+    }
+  });
   it('uses 100% for a missing or invalid preference', () => {
     expect(getSavedUiScale()).toBe(1);
     store.set(UI_SCALE_KEY, '9');

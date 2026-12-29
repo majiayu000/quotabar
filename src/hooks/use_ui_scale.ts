@@ -8,12 +8,16 @@ export const UI_SCALES = [1, 1.25, 1.5] as const;
 export type UiScale = typeof UI_SCALES[number];
 export const UI_SCALE_ERROR = 'Could not change interface size. Please try again.';
 
-export function getSavedUiScale(): UiScale {
-  const result = readStorageValue(UI_SCALE_KEY, (raw) => {
+function readSavedUiScale() {
+  return readStorageValue(UI_SCALE_KEY, (raw) => {
     const scale = Number(raw);
     if (!UI_SCALES.includes(scale as UiScale)) throw new Error('Invalid interface size');
     return scale as UiScale;
   }, { notifyUser: true });
+}
+
+export function getSavedUiScale(): UiScale {
+  const result = readSavedUiScale();
   return result.status === 'value' ? result.value : 1;
 }
 
@@ -46,7 +50,10 @@ export function useUiScale(onError: (message: string) => void) {
   useEffect(() => {
     void apply(getSavedUiScale(), false);
     const sync = (event: StorageEvent) => {
-      if (event.key === UI_SCALE_KEY || event.key === null) void apply(getSavedUiScale(), false);
+      if (event.key !== UI_SCALE_KEY && event.key !== null) return;
+      const result = readSavedUiScale();
+      // A failed read is not a reset and must not supersede a pending user change.
+      if (result.status !== 'failure') void apply(result.status === 'value' ? result.value : 1, false);
     };
     if (typeof window !== 'undefined') window.addEventListener('storage', sync);
     return () => {
