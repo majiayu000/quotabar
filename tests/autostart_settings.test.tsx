@@ -217,6 +217,29 @@ describe('monthly budget settings', () => {
     vi.unstubAllGlobals();
   });
 
+  it('keeps both saved amounts on an incomplete number edit but allows an intentional clear', async () => {
+    const price = () => renderer.root.findByProps({ 'aria-label': 'Claude monthly plan price in USD' });
+    await act(async () => price().props.onChange({ target: { value: '40' } }));
+    setItem.mockClear();
+    for (const control of [price, () => budget('Claude')]) {
+      await act(async () => control().props.onChange({ target: { value: '', validity: { badInput: true } } }));
+      expect(control().props.value).toBe(40);
+    }
+    expect(setItem).not.toHaveBeenCalled();
+    await act(async () => renderer.unmount());
+    renderer = await mount();
+    expect(price().props.value).toBe(40);
+    expect(budget('Claude').props.value).toBe(40);
+    for (const control of [price, () => budget('Claude')]) {
+      await act(async () => control().props.onChange({ target: { value: '', validity: { badInput: false } } }));
+      expect(control().props.value).toBe('');
+    }
+    await act(async () => renderer.unmount());
+    renderer = await mount();
+    expect(price().props.value).toBe('');
+    expect(budget('Claude').props.value).toBe('');
+  });
+
   it('syncs legacy and provider updates and clear without echoing storage events', async () => {
     stored.set(legacyKey, JSON.stringify({ claude: 60 }));
     await sync('other-setting');
