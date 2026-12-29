@@ -80,6 +80,24 @@ describe('cross-provider headroom hint', () => {
     expect(selectHeadroomHint([staleClaude, summaries[1]], windows, {}, NOW)).toBeNull();
   });
 
+  it('checks active sibling forecasts before recommending a provider', () => {
+    const short = { ...codexWeekly, label: '5h', windowId: 'primary:300', usedPercent: 30, resetAtMs: NOW + 2 * HOUR };
+    const cursor: QuotaWindowSummary = { provider: 'cursor', providerLabel: 'Cursor', label: 'Usage', usedPercent: 42 };
+    const accounts = [...summaries, summary('cursor', 'Cursor')];
+    const candidates = [...windows, short, cursor];
+    const key = quotaWindowKey(short);
+    const risk = { kind: 'before_reset' as const, exhaustAtMs: NOW + HOUR, resetAtMs: short.resetAtMs };
+    expect(selectHeadroomHint(summaries, [...windows, short], { [key]: risk }, NOW)).toBeNull();
+    expect(selectHeadroomHint(accounts, candidates, { [key]: risk }, NOW)?.alternative).toBe(cursor);
+    for (const inactive of [
+      { kind: 'after_reset' as const, resetAtMs: short.resetAtMs },
+      { ...risk, resetAtMs: NOW + 3 * HOUR },
+      { ...risk, exhaustAtMs: NOW },
+    ]) {
+      expect(selectHeadroomHint(accounts, candidates, { [key]: inactive }, NOW)?.alternative).toBe(codexWeekly);
+    }
+  });
+
   it('skips another provider that is itself projected to run out', () => {
     const forecasts = { [quotaWindowKey(codexWeekly)]: { kind: 'before_reset' as const, exhaustAtMs: NOW + HOUR, resetAtMs: codexWeekly.resetAtMs! } };
     expect(selectHeadroomHint(summaries, windows, forecasts, NOW)).toBeNull();

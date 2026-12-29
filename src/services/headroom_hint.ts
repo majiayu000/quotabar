@@ -56,7 +56,13 @@ export function selectHeadroomHint(
   const constrainedRemaining = 100 - constrained.usedPercent;
   const alternative = headlines
     .filter((window) => window.provider !== constrained.provider)
-    .filter((window) => getQuotaForecast(forecasts, window)?.kind !== 'before_reset')
+    .filter((candidate) => !windows.some((window) => {
+      if (window.provider !== candidate.provider || !Number.isFinite(window.usedPercent)) return false;
+      const forecast = getQuotaForecast(forecasts, window);
+      return forecast?.kind === 'before_reset'
+        && forecast.resetAtMs === window.resetAtMs
+        && forecast.exhaustAtMs > now && forecast.exhaustAtMs < forecast.resetAtMs;
+    }))
     .filter((window) => {
       const remaining = 100 - window.usedPercent;
       return remaining >= HEADROOM_MIN_REMAINING_PERCENT
