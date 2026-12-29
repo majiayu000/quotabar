@@ -48,16 +48,16 @@ function parseJson(source, path) {
 }
 
 function packageTomlVersion(source) {
-  const header = /^\[package\]\s*$/m.exec(source);
+  const header = /^[ \t]*\[[ \t]*package[ \t]*\][ \t]*(?:#[^\r\n]*)?\r?$/m.exec(source);
   if (header === null) throw new Error('src-tauri/Cargo.toml has no [package] section');
   const remainder = source.slice(header.index + header[0].length);
-  const nextSection = remainder.search(/^\[/m);
+  const nextSection = remainder.search(/^[ \t]*\[/m);
   const section = nextSection === -1 ? remainder : remainder.slice(0, nextSection);
-  const matches = [...section.matchAll(/^version\s*=\s*"([^"]+)"\s*$/gm)];
+  const matches = [...section.matchAll(/^[ \t]*version[ \t]*=[ \t]*(["'])([^"'\r\n]+)\1[ \t]*(?:#[^\r\n]*)?\r?$/gm)];
   if (matches.length !== 1) {
     throw new Error('src-tauri/Cargo.toml must contain exactly one package version');
   }
-  return matches[0][1];
+  return matches[0][2];
 }
 
 function cargoLockVersion(source) {
