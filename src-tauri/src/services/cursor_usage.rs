@@ -29,14 +29,20 @@ struct Replay {
 
 static REPLAY: Mutex<Option<Replay>> = Mutex::new(None);
 
-pub(super) fn ensure_replay() -> Result<(), String> {
-    if super::cursor::env_nonempty(USAGE_FILE_ENV).is_some() {
-        return Ok(());
-    }
+fn is_external_replay(configured: Option<&str>, managed: Option<&Replay>) -> bool {
+    configured.is_some_and(|path| managed.map(|r| r.path.as_path()) != Some(Path::new(path)))
+}
 
+pub(super) fn ensure_replay() -> Result<(), String> {
     let mut guard = REPLAY
         .lock()
         .map_err(|error| format!("Cursor usage replay lock unavailable: {error}"))?;
+    // The app also sets this variable for ccstats. Its own path must still
+    // go through the TTL and file-existence checks on subsequent reads.
+    let configured = super::cursor::env_nonempty(USAGE_FILE_ENV);
+    if is_external_replay(configured.as_deref(), guard.as_ref()) {
+        return Ok(());
+    }
     if let Some(replay) = guard.as_ref() {
         if replay.fetched_at.elapsed() < REPLAY_TTL && replay.path.is_file() {
             set_env_var(USAGE_FILE_ENV, path_to_env(&replay.path)?);
@@ -208,6 +214,19 @@ fn path_to_env(path: &Path) -> Result<&str, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn managed_environment_value_is_not_an_external_override() {
+        let managed = Replay {
+            path: PathBuf::from("managed.json"),
+            fetched_at: Instant::now(),
+        };
+        assert!(!is_external_replay(None, None));
+        assert!(is_external_replay(Some("managed.json"), None));
+        assert!(!is_external_replay(Some("managed.json"), Some(&managed)));
+        assert!(is_external_replay(Some("manual.json"), Some(&managed)));
+        assert!(!is_external_replay(None, Some(&managed)));
+    }
 
     #[test]
     fn wraps_events_in_dashboard_replay_schema() {
