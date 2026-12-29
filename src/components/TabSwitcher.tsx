@@ -28,8 +28,8 @@ export default function TabSwitcher({
   const dialog = useRef<HTMLDialogElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const favorites = (savedFavorites ?? summaries.slice(0, MAX_PROVIDER_FAVORITES).map((summary) => summary.id))
-    .filter((id) => summaries.some((summary) => summary.id === id));
+  const orderedFavorites = savedFavorites ?? summaries.slice(0, MAX_PROVIDER_FAVORITES).map((summary) => summary.id);
+  const favorites = orderedFavorites.filter((id) => summaries.some((summary) => summary.id === id));
   const favoriteSummaries = favorites.map((id) => summaries.find((summary) => summary.id === id)!);
   const activeOutsideFavorites = activeTab !== 'all' && !favorites.includes(activeTab);
   const query = search.trim().toLocaleLowerCase();
@@ -49,11 +49,11 @@ export default function TabSwitcher({
   }
 
   function toggleFavorite(id: TrayServiceName) {
-    if (!favorites.includes(id) && favorites.length >= MAX_PROVIDER_FAVORITES) {
+    if (!orderedFavorites.includes(id) && orderedFavorites.length >= MAX_PROVIDER_FAVORITES) {
       setNotice("Favorites are full. Remove a favorite first.");
       return;
     }
-    const next = favorites.includes(id) ? favorites.filter((favorite) => favorite !== id) : [...favorites, id];
+    const next = orderedFavorites.includes(id) ? orderedFavorites.filter((favorite) => favorite !== id) : [...orderedFavorites, id];
     const saved = saveProviderFavorites(next);
     setSavedFavorites(next);
     setNotice(saved ? "Favorites updated." : "Favorites apply this session but could not be saved.");

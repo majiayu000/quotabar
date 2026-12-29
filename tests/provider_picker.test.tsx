@@ -90,3 +90,19 @@ it('keeps thirty providers in the searchable list while the top bar stays at fiv
   await act(async () => byLabel('Search services').props.onChange({ target: { value: 'Agent 30' } }));
   expect(renderer!.root.findAllByProps({ className: 'provider-picker-row' })).toHaveLength(1);
 });
+
+it('keeps temporarily hidden favorites in their saved order when editing visible shortcuts', async () => {
+  saveProviderFavorites(['claude', 'codex', 'cursor']);
+  const visible = summaries.filter((summary) => summary.id !== 'codex');
+  const onTabChange = vi.fn();
+  await act(async () => { renderer = create(<TabSwitcher summaries={visible} activeTab="all" onTabChange={onTabChange} />); });
+  await act(async () => byLabel(`All services (${visible.length})`).props.onClick());
+  await act(async () => byLabel('Favorite Grok').props.onClick());
+  expect(getSavedProviderFavorites()).toEqual(['claude', 'codex', 'cursor']);
+  await act(async () => byLabel('Remove favorite Claude').props.onClick());
+  expect(getSavedProviderFavorites()).toEqual(['codex', 'cursor']);
+  await act(async () => byLabel('Favorite Grok').props.onClick());
+  expect(getSavedProviderFavorites()).toEqual(['codex', 'cursor', 'grok']);
+  await act(async () => renderer!.update(<TabSwitcher summaries={summaries} activeTab="all" onTabChange={onTabChange} />));
+  expect(navButtons().map((button) => button.props['data-provider']).filter(Boolean)).toEqual(['all', 'codex', 'cursor', 'grok']);
+});
