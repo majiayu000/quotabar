@@ -58,6 +58,35 @@ describe('validateReleaseVersions', () => {
     }
   });
 
+  it('reads commented package versions and ignores an indented metadata table', () => {
+    const sources = matchingSources();
+    const manifest = (version) => [
+      '  [ package ] # crate metadata',
+      'name = "quotabar"',
+      "  version = '" + version + "' # released crate",
+      '  [package.metadata.display]',
+      'version = "0.4.1"',
+      '',
+    ].join('\r\n');
+    sources.set('src-tauri/Cargo.toml', manifest('0.4.1'));
+    assert.equal(validateReleaseVersions(sources), '0.4.1');
+    sources.set('src-tauri/Cargo.toml', manifest('0.3.0'));
+    assert.throws(() => validateReleaseVersions(sources), /version mismatch.*Cargo\.toml.*found 0\.3\.0/);
+  });
+
+  it('does not accept a metadata version in place of a mismatched package version', () => {
+    const sources = matchingSources();
+    sources.set('src-tauri/Cargo.toml', [
+      '[package]',
+      'name = "quotabar"',
+      'version = "0.3.0" # actual release',
+      '  [package.metadata.display]',
+      'version = "0.4.1"',
+      '',
+    ].join('\n'));
+    assert.throws(() => validateReleaseVersions(sources), /version mismatch.*Cargo\.toml.*found 0\.3\.0/);
+  });
+
   it('rejects a mismatched manifest or expected version', () => {
     const sources = matchingSources();
     sources.set('src-tauri/tauri.conf.json', JSON.stringify({ version: '0.4.0' }));
