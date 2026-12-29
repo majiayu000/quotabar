@@ -26,6 +26,9 @@ export function useMonthlyBudgets() {
     };
     window.addEventListener('storage', sync);
     window.addEventListener(MONTHLY_BUDGETS_UPDATED, local);
+    // Another window can save after the initial render but before these listeners mount.
+    current.current = refreshMonthlyBudgets(current.current);
+    setBudgets(current.current);
     return () => {
       window.removeEventListener('storage', sync);
       window.removeEventListener(MONTHLY_BUDGETS_UPDATED, local);
