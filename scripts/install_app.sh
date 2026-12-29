@@ -5,7 +5,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_SRC="$ROOT/src-tauri/target/release/bundle/macos/QuotaBar.app"
 APP_DST="/Applications/QuotaBar.app"
 
-if [[ ! -x "$APP_SRC/Contents/MacOS/quotabar" ]]; then
+has_executable() { [[ -f "$1/Contents/MacOS/quotabar" && -x "$1/Contents/MacOS/quotabar" ]]; }
+
+if ! has_executable "$APP_SRC"; then
   echo "App bundle not found. Build it first: npm run tauri build -- --bundles app" >&2
   exit 1
 fi
@@ -22,6 +24,10 @@ cleanup() {
 trap cleanup EXIT
 
 ditto "$APP_SRC" "$STAGE/QuotaBar.app"
+if ! has_executable "$STAGE/QuotaBar.app"; then
+  echo "Staged app bundle has no executable; the installed app was not changed." >&2
+  exit 1
+fi
 "$ROOT/scripts/stop_app.sh"
 
 if [[ -e "$APP_DST" ]]; then

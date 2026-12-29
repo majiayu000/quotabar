@@ -44,6 +44,10 @@ if [[ "\${DITTO_FAIL:-0}" == 1 ]]; then
   echo partial > "$2/partial.txt"
   exit 8
 fi
+if [[ "\${DITTO_EMPTY:-0}" == 1 ]]; then
+  mkdir -p "$2"
+  exit 0
+fi
 exec /usr/bin/ditto "$@"`,
     mv: `echo "mv $*" >> "$EVENTS"
 if [[ "\${MOVE_FAIL:-0}" == 1 && "$1" == *"/.quotabar-install."*"/QuotaBar.app" ]]; then exit 9; fi
@@ -129,6 +133,26 @@ describe('macOS app lifecycle', { skip: process.platform !== 'darwin' }, () => {
     assert.match(result.stderr, /App bundle not found/);
     assert.deepEqual(f.events(), []);
     assert.equal(f.version(), 'old');
+  });
+
+  test('a directory in place of the built executable leaves the installed app untouched', (t) => {
+    const f = fixture(t);
+    const binary = join(f.builtApp, 'Contents/MacOS/quotabar');
+    rmSync(binary);
+    mkdirSync(binary);
+    assert.equal(f.run('install_app.sh').status, 1);
+    assert.deepEqual(f.events(), []);
+    assert.equal(f.version(), 'old');
+  });
+
+  test('a staged bundle without its executable fails before stopping the installed app', (t) => {
+    const f = fixture(t);
+    const result = f.run('install_app.sh', { DITTO_EMPTY: '1' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Staged app/);
+    assert.deepEqual(f.events(), ['ditto']);
+    assert.equal(f.version(), 'old');
+    assert.deepEqual(readdirSync(f.apps), ['QuotaBar.app']);
   });
 
   test('partial staging failure leaves the old app untouched and running', (t) => {
