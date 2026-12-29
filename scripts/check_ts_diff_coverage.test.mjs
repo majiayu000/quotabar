@@ -118,6 +118,21 @@ describe('parseLcov', () => {
     }
   });
 
+  it('combines dot-relative Windows LCOV records with the same changed file', () => {
+    const diff = '+++ b/src/a.ts\n@@ -0,0 +1,2 @@';
+    const changed = parseUnifiedDiff(diff);
+    const trace = [
+      'SF:src/a.ts', 'DA:1,1', 'end_of_record',
+      'SF:.\\src\\a.ts', 'DA:2,0', 'end_of_record',
+    ].join('\r\n');
+    const coverage = parseLcov(trace, '/repo');
+    assert.equal(coverage.size, 1);
+    assert.deepEqual(evaluateCoverage(changed, coverage, 50, new Map()).overall,
+      { measurable: 2, covered: 1, percentage: 50 });
+    assert.throws(() => evaluateCoverage(changed, coverage, 100, new Map()), /below 100%/);
+    assert.throws(() => parseLcov('SF:.\\..\\outside.ts\nDA:1,1', '/repo'), /outside the repository/);
+  });
+
   it('rejects malformed or unsafe LCOV', () => {
     const invalid = [
       ['', /no source records/],

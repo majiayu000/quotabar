@@ -84,8 +84,8 @@ export function parseUnifiedDiff(diff) {
 }
 
 function normalizeCoveragePath(path, cwd) {
-  const normalized = isAbsolute(path) ? relative(cwd, path) : path.replace(/^\.\//, '');
-  const portable = normalized.split('\\').join('/');
+  const normalized = isAbsolute(path) ? relative(cwd, path) : path;
+  const portable = normalized.split('\\').join('/').replace(/^(?:\.\/)+/, '');
   if (!portable || portable === '..' || portable.startsWith('../')) {
     throw new Error(`LCOV path is outside the repository: ${path}`);
   }
