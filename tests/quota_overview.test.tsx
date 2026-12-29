@@ -76,6 +76,28 @@ describe('compact quota overview', () => {
     expect(html).toContain('Remaining quota');
   });
 
+  it('keeps a tied headline and its forecast on the summary window even if weekly details are hidden', () => {
+    const props = overviewProps();
+    const tied = windows.map((window) => ({ ...window, usedPercent: 50 }));
+    const now = Date.now();
+    const html = renderToStaticMarkup(<QuotaOverview {...props}
+      summaries={[{ ...claude, usedPercent: 50, usageLabel: '7-day usage' }]}
+      windows={tied} display={{ weekly: false }} forecasts={{
+        'claude:5-hour usage': { kind: 'after_reset', resetAtMs: now + 60_000 },
+        'claude:7-day usage': { kind: 'before_reset', exhaustAtMs: now + 60_000, resetAtMs: now + 120_000 },
+      }} />);
+    expect(html).toContain('7-day usage · Closest to limit');
+    expect(html).toContain('Est. runs out');
+    expect((html.match(/role="progressbar"/g) ?? [])).toHaveLength(1);
+  });
+
+  it('ignores a summary label when another window has higher usage', () => {
+    const html = renderToStaticMarkup(<QuotaOverview {...overviewProps()}
+      summaries={[{ ...claude, usageLabel: '7-day usage' }]} />);
+    expect(html).toContain('5-hour usage · Closest to limit');
+    expect(html).toContain('<strong>27%</strong>');
+  });
+
   it('hides weekly detail without hiding a more constrained weekly headline', () => {
     const html = renderToStaticMarkup(<QuotaOverview {...overviewProps()} windows={[windows[0], { ...windows[1], usedPercent: 98 }]} display={{ weekly: false }} />);
     expect(html).toContain('<strong>2%</strong>');
