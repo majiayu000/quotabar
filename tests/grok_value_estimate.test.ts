@@ -8,7 +8,7 @@ function estimate(overrides: Partial<GrokValueEstimate> = {}): GrokValueEstimate
   return {
     observedAt: new Date(NOW - 60_000).toISOString(),
     windowStartedAt: '2026-08-23T15:25:10.879Z',
-    resetsAt: '2026-08-30T15:25:10.879Z',
+    resetsAt: '2026-09-06T15:25:10.879Z',
     usedPct: 40,
     observedCostUsd: 12.5,
     estimatedPeriodValueUsd: 31.25,
@@ -21,6 +21,17 @@ function estimate(overrides: Partial<GrokValueEstimate> = {}): GrokValueEstimate
 describe('validateGrokValueEstimate', () => {
   test('accepts a finite in-window estimate', () => {
     expect(validateGrokValueEstimate(estimate(), NOW)).toBeNull();
+  });
+
+  test('rejects the previous period at reset even when the observation is fresh', () => {
+    const at = (delta: number) => new Date(NOW + delta).toISOString();
+    expect(validateGrokValueEstimate(estimate({ observedAt: at(0), resetsAt: at(0) }), NOW)).toContain('stale');
+    expect(validateGrokValueEstimate(estimate({ observedAt: at(-1), resetsAt: at(-1) }), NOW)).toContain('stale');
+    expect(validateGrokValueEstimate(estimate({ observedAt: at(0), resetsAt: at(1) }), NOW)).toBeNull();
+  });
+
+  test('rejects an unreadable period end', () => {
+    expect(validateGrokValueEstimate(estimate({ resetsAt: 'not a timestamp' }), NOW)).toContain('stale');
   });
 
   test('rejects invalid totals', () => {
