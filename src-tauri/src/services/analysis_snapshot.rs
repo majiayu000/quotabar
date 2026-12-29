@@ -66,7 +66,8 @@ pub fn save(path: &Path, key: &str, report: &impl Serialize) -> Result<(), Strin
     let payload = serde_json::to_string(report).map_err(|error| error.to_string())?;
     let mut db = open(path)?;
     let transaction = db.transaction().map_err(|error| error.to_string())?;
-    transaction.execute("INSERT INTO reports(scope,payload,saved_ms) VALUES(?1,?2,?3) ON CONFLICT(scope) DO UPDATE SET payload=excluded.payload,saved_ms=excluded.saved_ms",
+    // Keep save order increasing when the wall clock repeats or moves backwards.
+    transaction.execute("INSERT INTO reports(scope,payload,saved_ms) VALUES(?1,?2,MAX(?3,COALESCE((SELECT MAX(saved_ms) + 1 FROM reports),?3))) ON CONFLICT(scope) DO UPDATE SET payload=excluded.payload,saved_ms=excluded.saved_ms",
         params![key, payload, chrono::Utc::now().timestamp_millis()]).map_err(|error| error.to_string())?;
     transaction.execute("DELETE FROM reports WHERE scope NOT IN (SELECT scope FROM reports ORDER BY saved_ms DESC, rowid DESC LIMIT 8)", [])
         .map_err(|error| error.to_string())?;
@@ -140,6 +141,37 @@ mod tests {
         .unwrap();
         assert!(read(&path, "scope-7").is_err());
         drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn clock_rollback_preserves_new_and_refreshed_snapshots() {
+        let dir = std::env::temp_dir().join(format!(
+            "quota-snapshot-clock-{}-{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        let path = dir.join("snapshots.sqlite3");
+        let db = open(&path).unwrap();
+        let future = chrono::Utc::now().timestamp_millis() + 86_400_000;
+        for i in 0..8 {
+            db.execute(
+                "INSERT INTO reports(scope,payload,saved_ms) VALUES(?1,'0',?2)",
+                params![format!("scope-{i}"), future + i],
+            )
+            .unwrap();
+        }
+        drop(db);
+        let fresh = serde_json::json!(1);
+        save(&path, "ninth", &fresh).unwrap();
+        assert_eq!(read(&path, "ninth").unwrap(), Some(fresh.clone()));
+        assert_eq!(read(&path, "scope-0").unwrap(), None);
+
+        save(&path, "scope-1", &fresh).unwrap();
+        save(&path, "tenth", &fresh).unwrap();
+        assert_eq!(read(&path, "scope-1").unwrap(), Some(fresh.clone()));
+        assert_eq!(read(&path, "tenth").unwrap(), Some(fresh));
+        assert_eq!(read(&path, "scope-2").unwrap(), None);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
