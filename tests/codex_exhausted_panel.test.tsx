@@ -219,6 +219,47 @@ describe('Codex exhausted panel', () => {
     await unmount(renderer);
   });
 
+  it('hides pace advice after a failed limits read until a successful retry', async () => {
+    const renderer = await render_exhausted({ usedPercent: 40 });
+    const shortReset = Date.now() / 1000 + 2 * 3600;
+    const limits = {
+      connected: true,
+      primary: { usedPercent: 80, windowMinutes: 300, resetsAt: shortReset },
+      secondary: { usedPercent: 40, windowMinutes: 10_080, resetsAt: WEEKLY_RESET },
+    };
+    const forecasts = {
+      'codex:secondary:10080': { kind: 'after_reset' as const, resetAtMs: WEEKLY_RESET * 1000 },
+    };
+    const refresh = (manualRefreshNonce: number) => act(async () => {
+      renderer.update(createElement(CodexPanel, {
+        autoRefreshIntervalMs: 0, showCostSummary: false, manualRefreshNonce, forecasts,
+      }));
+    });
+    const expectAdvice = (visible: boolean) => {
+      const output = rendered_text(renderer);
+      expect(output.includes('At this pace, quota runs out')).toBe(visible);
+      expect(output.includes('Estimate: pace OK')).toBe(visible);
+      expect(renderer.root.findByProps({ 'aria-label': '5-hour quota remaining quota' }).props['aria-valuenow']).toBe(20);
+    };
+    vi.mocked(backend.getCodexRateLimits).mockResolvedValue(limits);
+    await refresh(1);
+    expectAdvice(true);
+    vi.mocked(backend.getCodexRateLimits).mockResolvedValueOnce({ ...limits, error: 'Offline' });
+    await refresh(2);
+    expectAdvice(false);
+    vi.mocked(backend.getCodexRateLimits).mockRejectedValueOnce(new Error('Offline'));
+    await refresh(3);
+    expect(rendered_text(renderer)).toContain('Showing last known data.');
+    expectAdvice(false);
+    let finish!: (value: typeof limits) => void;
+    vi.mocked(backend.getCodexRateLimits).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    await refresh(4);
+    expectAdvice(false);
+    await act(async () => { finish(limits); });
+    expectAdvice(true);
+    await unmount(renderer);
+  });
+
   it('keeps the fresh estimate card when the week is not exhausted', async () => {
     const renderer = await render_exhausted({
       usedPercent: 40,
