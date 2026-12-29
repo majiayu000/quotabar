@@ -16,6 +16,7 @@ export function installMockBackend({ nowIso }) {
   const iso = (ms) => new Date(ms).toISOString();
   const epochSeconds = (ms) => Math.floor(ms / 1000);
   const dateOnly = (ms) => iso(ms).slice(0, 10);
+  const monthToDateDays = new Date(now).getUTCDate();
 
   const usage = (percentage, resetInMs) => ({
     used: percentage,
@@ -142,7 +143,7 @@ export function installMockBackend({ nowIso }) {
       ranges: [
         costRange('today', 'Today', 1, scale, model),
         costRange('week', 'This week', 7, scale, model),
-        costRange('month', 'This month', 30, scale, model),
+        costRange('month', 'This month', monthToDateDays, scale, model),
       ],
     };
   };
@@ -192,7 +193,7 @@ export function installMockBackend({ nowIso }) {
   });
 
   const analysisReport = (range) => {
-    const days = range === 'today' ? 1 : range === 'last_7_days' ? 7 : 30;
+    const days = range === 'today' ? 1 : range === 'last_7_days' ? 7 : range === 'this_month' ? monthToDateDays : 30;
     const since = dateOnly(now - (days - 1) * DAY);
     const until = dateOnly(now);
     const history = ANALYSIS_SOURCES.map((source) => ({
