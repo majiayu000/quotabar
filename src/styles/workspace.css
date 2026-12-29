@@ -1338,7 +1338,6 @@
 .analysis-provider-content .quota-group > .quota-card:only-child { grid-column: 1 / -1; }
 .analysis-provider-content .provider-detail-header { margin-bottom: 0; }
 .analysis-provider-content .weekly-value-card { height: 100%; }
-.analysis-provider-content .codex-content .progress-fill { background: var(--a-blue) !important; }
 .analysis-provider-content .codex-content > .bonus-panel { margin: 0; padding: 20px; border: 1px solid var(--a-border); background: var(--a-surface); border-radius: 9px; box-shadow: none; }
 .analysis-quota-window { margin-block: 12px; }
 .analysis-quota-card { padding: 20px; }
