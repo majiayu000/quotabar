@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { AnalysisReport } from '../src/services/backend';
+import { createElement } from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { backend, type AnalysisReport } from '../src/services/backend';
+import { clearSubscriptionValueCache, useSubscriptionValueReport } from '../src/components/SubscriptionValue';
 import { setLanguagePreference } from '../src/i18n';
 import { getSavedPlanPrices, savePlanPrices, withPlanPrice } from '../src/services/plan_prices';
 import {
@@ -30,6 +33,40 @@ afterEach(() => {
   setLanguagePreference('en');
   vi.restoreAllMocks();
   delete (globalThis as Record<string, unknown>).localStorage;
+});
+
+test('a late cancelled scan cannot replace the newer cached subscription report', async () => {
+  clearSubscriptionValueCache();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.spyOn(Date, 'now').mockReturnValue(1_000);
+  vi.spyOn(backend, 'cachedAnalysisReport').mockResolvedValue(null);
+  const pending: Array<(value: AnalysisReport) => void> = [];
+  const fetch = vi.spyOn(backend, 'analysisReport').mockImplementation(() =>
+    new Promise<AnalysisReport>((resolve) => pending.push(resolve)));
+  const old = { ...report({}), generated_at: '2026-10-05T10:00:00Z' };
+  const latest = { ...report({}), generated_at: '2026-10-05T10:01:00Z' };
+  function Card({ enabled }: { enabled: boolean }) {
+    const result = useSubscriptionValueReport('current', 0, enabled);
+    return createElement('span', null, result.report?.generated_at ?? 'loading');
+  }
+  let view: ReactTestRenderer | undefined;
+  try {
+    await act(async () => { view = create(createElement(Card, { enabled: true })); });
+    await act(async () => { view!.update(createElement(Card, { enabled: false })); });
+    expect(fetch.mock.calls[0]?.[3]?.aborted).toBe(true);
+    await act(async () => { view!.update(createElement(Card, { enabled: true })); });
+    await act(async () => { pending[1](latest); });
+    await act(async () => { pending[0](old); });
+    expect(view!.root.findByType('span').children).toEqual([latest.generated_at]);
+    await act(async () => { view!.update(createElement(Card, { enabled: false })); });
+    await act(async () => { view!.update(createElement(Card, { enabled: true })); });
+    expect(view!.root.findByType('span').children).toEqual([latest.generated_at]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    if (view) await act(async () => { view!.unmount(); });
+    clearSubscriptionValueCache();
+    vi.unstubAllGlobals();
+  }
 });
 
 describe('subscription value math', () => {
