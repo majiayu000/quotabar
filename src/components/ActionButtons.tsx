@@ -14,6 +14,15 @@ interface ActionButtonsProps {
   showDashboard?: boolean;
 }
 
+function compactReadStatus(status: string): string {
+  const label = t("Last successful read ");
+  const stale = t("Stale data · ");
+  const prefix = status.startsWith(stale + label) ? stale : '';
+  if (!status.startsWith(prefix + label)) return status;
+  const age = status.slice(prefix.length + label.length);
+  return prefix + (age === t("now") ? t("Just updated") : age);
+}
+
 export default function ActionButtons({
   compact = false,
   onRefresh,
@@ -45,7 +54,7 @@ export default function ActionButtons({
           aria-label={t("Refresh current provider")}
         >
           <span className="btn-icon">{loading ? '...' : '↻'}</span>
-          <span className="btn-text">{loading ? t("Refreshing") : compact && statusText ? statusText.replace(t("Last successful read "), '').replace('now', t("Just updated")) : t("Refresh")}</span>
+          <span className="btn-text">{loading ? t("Refreshing") : compact && statusText ? compactReadStatus(statusText) : t("Refresh")}</span>
         </button>
 
         {(onAnalysis || showDashboard) && (
