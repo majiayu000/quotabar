@@ -42,12 +42,14 @@ export function UsageActivity({ report, onDate }: { report: AnalysisReport; onDa
     daily.set(point.date, (daily.get(point.date) ?? 0) + point.tokens.total_tokens);
     if (point.records > 0) recordedDates.add(point.date);
   }
+  const incomplete = report.errors.length > 0 || report.summaries.some(({ summary }) => summary.parse_error_entries > 0);
   const days = calendarDays(report.since, report.until);
   const max = Math.max(...daily.values(), 1);
   return <div className="workspace-activity-grid">
     <section className="analysis-section"><header><div><h2>{t("Activity calendar")}</h2><p>{days[0]} {t("to")}{" "}{days[days.length - 1]} {t("· Select a date to view sessions")}</p></div><small>{days.filter((day) => recordedDates.has(day)).length} {t("days with records")}</small></header><div className="workspace-heatmap" role="group" aria-label={t("Daily usage calendar")}>{days.map((day) => {
       const value = daily.get(day) ?? 0;
-      const label = `${day} · ${count(value)} Tokens${report.errors.length ? t(" · Incomplete data") : ''}`;
+      const tokens = incomplete && value === 0 ? '—' : `${incomplete ? '≥ ' : ''}${count(value)}`;
+      const label = `${day} · ${tokens} Tokens${incomplete ? t(" · Incomplete data") : ''}`;
       return <button key={day} aria-label={label} title={label} onClick={() => onDate(day)} style={{ background: value ? `color-mix(in srgb, var(--a-blue) ${25 + value / max * 75}%, var(--a-surface))` : 'var(--a-control)' }}><span>{Number(day.slice(8))}</span></button>;
     })}</div><p className="workspace-chart-note">{t("Color shows usage; dates without records stay blank. Up to the last 366 days are shown.")}</p></section>
     <section className="analysis-section"><header><div><h2>{report.since === report.until ? t("Hourly usage for this day") : t("Hourly distribution")}</h2><p>{report.timezone} · {report.since === report.until ? t("Aggregated by recorded timestamps") : t("Usage at the same hour is summed across this range")}</p></div></header><HourlyPlot report={report} /><p className="workspace-chart-note">{t("Usage events do not measure time online, so hours worked are not estimated.")}</p></section>
