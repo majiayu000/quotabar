@@ -56,6 +56,24 @@ describe('formatCostCompleteness', () => {
     expect(formatCostCompleteness(overview([]))).toBe('');
   });
 
+  test('empty providers do not change the pricing label for a populated provider', () => {
+    const empty = { ...overview([range({ costKind: 'none', cost: null, costUsd: null, validEntries: 0 })]), source: 'cursor' };
+    for (const [costKind, label] of [['real', ''], ['estimated_proxy', 'estimated'], ['mixed', 'mixed']]) {
+      const populated = overview([range({ costKind })]);
+      for (const sources of [[empty, populated], [populated, empty]]) {
+        const merged = mergeCostOverviews(sources);
+        expect(merged.ranges[0].costKind).toBe(costKind);
+        expect(merged.ranges[0].costUsd).toBe(12);
+        expect(formatCostCompleteness(merged)).toBe(label);
+      }
+    }
+    expect(mergeCostOverviews([empty, empty]).ranges[0].costKind).toBe('none');
+    const unpriced = overview([range({ costKind: 'none', cost: null, costUsd: null, validEntries: 1 })]);
+    expect(mergeCostOverviews([overview([range()]), unpriced]).ranges[0].costKind).toBe('mixed');
+    const estimated = overview([range({ costKind: 'estimated_proxy' })]);
+    expect(mergeCostOverviews([overview([range()]), estimated]).ranges[0].costKind).toBe('mixed');
+  });
+
   test('keeps errors from each source even when some period counters are missing', () => {
     const a = overview([range({ parseErrorEntries: 1 }), range({ range: 'week', parseErrorEntries: undefined })]);
     const b = { ...overview([
