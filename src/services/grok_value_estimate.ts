@@ -22,8 +22,10 @@ export function validateGrokValueEstimate(
   }
 
   const estimateObservedAt = Date.parse(estimate.observedAt);
+  const resetAt = Date.parse(estimate.resetsAt);
   if (
-    !Number.isFinite(estimateObservedAt)
+    !Number.isFinite(resetAt) || resetAt <= now
+    || !Number.isFinite(estimateObservedAt)
     || estimateObservedAt > now + FUTURE_SKEW_MS
     || now - estimateObservedAt > STALE_AFTER_MS
   ) {
