@@ -42,19 +42,21 @@ export function getHighUsageTip(
   return t("{p0} Resets in {p1}. {p2}", { p0: prefix, p1: formatResetTime(resetAt / 1000), p2: advice });
 }
 
+export function creditExpiryMs(credit: Pick<CodexResetCredit, 'expiresAt'>): number {
+  const timestamp = Date.parse(credit.expiresAt ?? '');
+  return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
+}
+
 export function getAvailableResetCredits(
   resetCredits: CodexResetCredits | null,
+  now = Date.now(),
 ): CodexResetCredit[] {
   if (!resetCredits?.connected || resetCredits.availableCount <= 0) return [];
-  const expiry = (credit: CodexResetCredit) => {
-    const timestamp = Date.parse(credit.expiresAt ?? '');
-    return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
-  };
   return resetCredits.credits
-    .filter((credit) => credit.status === 'available')
+    .filter((credit) => credit.status === 'available' && creditExpiryMs(credit) > now)
     .sort((a, b) => {
-      const left = expiry(a);
-      const right = expiry(b);
+      const left = creditExpiryMs(a);
+      const right = creditExpiryMs(b);
       return left === right ? 0 : left - right;
     });
 }

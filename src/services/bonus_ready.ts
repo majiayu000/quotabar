@@ -1,11 +1,14 @@
 import { t, message } from '../i18n';
+import type { CodexResetCredit } from '../types/models';
+import { creditExpiryMs } from './detail_helpers';
+
 export interface BonusReadySnapshot {
   exhausted: boolean;
   availableCount: number;
 }
 
 export function canReportBonusReady(
-  resetCredits: { connected: boolean; availableCount?: number } | null,
+  resetCredits: { connected: boolean; availableCount?: number; credits?: Pick<CodexResetCredit, 'status' | 'expiresAt'>[] } | null,
   officialWeeklyUsedPercent?: number,
   filteredAvailableCount?: number,
 ): boolean {
@@ -18,7 +21,12 @@ export function canReportBonusReady(
     && resetCredits.availableCount > 0
     && filteredAvailableCount === 0
   ) {
-    return false;
+    // A complete set of known expired rows explains the count without losing the zero transition.
+    const now = Date.now();
+    const expiredCount = resetCredits.credits?.filter(
+      (credit) => credit.status === 'available' && creditExpiryMs(credit) <= now,
+    ).length;
+    return expiredCount === resetCredits.availableCount;
   }
   return true;
 }
