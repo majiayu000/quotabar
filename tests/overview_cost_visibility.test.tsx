@@ -216,6 +216,32 @@ describe('Analysis window', () => {
     expect(analysisCostLabel({ ...metrics, api_equivalent_cost_coverage: { percent: 50, cost_is_lower_bound: true } })).toContain('≥');
     expect(analysisCostLabel({ ...metrics, pricing_source: 'recorded' })).not.toContain('≈');
   });
+  it('resumes automatic refresh after returning from a pending scan to a fresh cached range', async () => {
+    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), setInterval, clearInterval });
+    vi.stubGlobal('document', { hidden: false, documentElement: {} });
+    vi.spyOn(backend, 'analysisSource').mockResolvedValue('all');
+    vi.spyOn(backend, 'analysisCatalog').mockResolvedValue({ sources: [], diagnostics: [] });
+    let finishToday!: (result: AnalysisReport) => void;
+    const read = vi.spyOn(backend, 'analysisReport').mockImplementation((_source, range) =>
+      range === 'today' ? new Promise((resolve) => { finishToday = resolve; })
+        : Promise.resolve({ ...analysisReport(120), generated_at: new Date().toISOString() }));
+    const rangeReads = () => read.mock.calls.filter(([, range]) => range === 'last_30_days').length;
+    let renderer!: ReactTestRenderer;
+    try {
+      await act(async () => { renderer = create(createElement(AnalysisApp)); });
+      const clickRange = (label: string) => renderer.root.findAllByType('button').find((button) => button.children.includes(label))!.props.onClick();
+      await act(async () => clickRange('Today'));
+      await act(async () => clickRange('30 days'));
+      expect(read.mock.calls.find(([, range]) => range === 'today')?.[3]?.aborted).toBe(true);
+      await act(async () => finishToday(analysisReport(999)));
+      expect(rangeReads()).toBe(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(rangeReads()).toBe(2);
+    } finally {
+      await act(async () => renderer?.unmount());
+    }
+  });
+
   it('ignores older range results and never starts provider polling', async () => {
     vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
     vi.spyOn(backend, 'analysisSource').mockResolvedValue('claude');
