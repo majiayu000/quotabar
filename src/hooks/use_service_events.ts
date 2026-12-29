@@ -67,6 +67,12 @@ export function useServiceEvents(
       const before = prev[svc];
       const after = current[svc];
 
+      // A connected provider can temporarily return no quota window. Keep its
+      // last measured baseline for the next crossing, but never carry it over a disconnect.
+      if (after.used == null && before.connected && after.connected) {
+        current[svc] = { ...after, used: before.used };
+      }
+
       if (before.connected !== after.connected) {
         logEvent(
           after.connected ? 'info' : 'warning',
