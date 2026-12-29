@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test } from 'vitest';
-import { appendEvent, formatEventTime, getSavedEvents, recordEvent } from '../src/services/event_log';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { appendEvent, createEventHistory, formatEventTime, getSavedEvents, recordEvent } from '../src/services/event_log';
 
 function installMemoryStorage(): Map<string, string> {
   const store = new Map<string, string>();
@@ -60,6 +60,50 @@ describe('event log', () => {
     expect(appendEvent(current, 'info', 'Report ready', NOW + 60_000)).toBe(current);
     expect(formatEventTime(saved[0].time, NOW)).not.toBe('now');
     expect(formatEventTime(current[0].time, NOW)).toBe('now');
+  });
+
+  test('preserves disk history through failed reads and replays pending events once', () => {
+    const key = 'claude-quota-events';
+    const store = installMemoryStorage();
+    const saved = appendEvent([], 'info', 'Saved earlier', NOW - 60_000, 'saved');
+    store.set(key, JSON.stringify(saved));
+    let blocked = true;
+    vi.spyOn(localStorage, 'getItem').mockImplementation(k => {
+      if (blocked) throw new Error('temporary');
+      return store.get(k) ?? null;
+    });
+    const write = vi.spyOn(localStorage, 'setItem');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const history = createEventHistory();
+      expect(history.snapshot()).toEqual([]);
+      expect(history.add('warning', 'While unreadable', true, NOW)).toHaveLength(1);
+      history.add('warning', 'While unreadable', true, NOW + 1);
+      expect(history.refresh()).toHaveLength(1);
+      expect(write).not.toHaveBeenCalled();
+      expect(store.get(key)).toBe(JSON.stringify(saved));
+      blocked = false;
+      expect(history.refresh().map(e => e.text)).toEqual(['While unreadable', 'Saved earlier']);
+      expect(getSavedEvents().map(e => e.text)).toEqual(['While unreadable', 'Saved earlier']);
+      history.refresh();
+      expect(write).toHaveBeenCalledTimes(1);
+      blocked = true;
+      expect(history.refresh()).toHaveLength(2);
+      blocked = false;
+      store.delete(key);
+      expect(history.refresh()).toEqual([]);
+      expect(write).toHaveBeenCalledTimes(1);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  test('workspace-only events and passive reads do not write to storage', () => {
+    const store = installMemoryStorage();
+    const history = createEventHistory();
+    expect(history.add('info', 'Workspace only', false, NOW)).toHaveLength(1);
+    expect(history.refresh()).toEqual([]);
+    expect(store.size).toBe(0);
   });
 
   test('formats relative event times', () => {
