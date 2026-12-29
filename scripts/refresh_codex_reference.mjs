@@ -16,11 +16,12 @@ if (schemaVersion !== 4 || !Array.isArray(capacity?.modelSeries)
 
 function matchingCapacity(id) {
   const rows = capacity.modelSeries.filter(row =>
-    row.model === id && row.serviceTier === 'standard'
+    row?.model === id && row.serviceTier === 'standard'
     && row.measurementBasis === 'single_model_quota_intervals'
     && row.cohort?.subscriptionVariant === 'pro_x20'
     && row.quotaWindow?.windowDurationMins === 10080
-    && row.sampleCount > 0 && row.observedQuotaPoints >= 5
+    && Number.isSafeInteger(row.sampleCount) && row.sampleCount > 0
+    && Number.isFinite(row.observedQuotaPoints) && row.observedQuotaPoints >= 5
     && !row.collectionIssue && row.status !== 'collecting');
   const value = rows.length === 1 && rows[0].fullWindowRawContext;
   return Number.isFinite(value) && value > 0 ? value : null;
