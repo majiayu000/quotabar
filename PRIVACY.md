@@ -13,7 +13,8 @@ estimates are computed on your device.
 | --- | --- | --- | --- |
 | Claude quota | `api.anthropic.com` | Your Claude Code OAuth token | Each Claude poll |
 | Codex quota and reset credits | `chatgpt.com` | Your Codex (ChatGPT) access token and account id | Each Codex poll |
-| Cursor quota and usage events | `cursor.com` | Your Cursor session token | Each Cursor poll |
+| Cursor quota summary | `cursor.com` | Your Cursor session token | When a quota poll needs a fresh summary |
+| Cursor usage events | `cursor.com` | Your Cursor session token, the date range (last 30 days), page number and page size | When a Cursor cost calculation needs to fetch events instead of using a replay file |
 | Grok credits | `cli-chat-proxy.grok.com` | Your Grok Build access token | Each Grok poll |
 | Grok renewal | `auth.x.ai`, through the official `grok` CLI | Your Grok refresh token, sent by the CLI, not by QuotaBar | Only near expiry or after a 401/403 |
 | Model prices | `raw.githubusercontent.com` (LiteLLM price catalog) | No credentials or usage data; a plain download | When the local price cache is missing or old |
@@ -30,7 +31,9 @@ does not send anything with them.
 - Claude Code credentials: the macOS Keychain entry from `claude login`, the
   Claude config directory on Windows, or `CLAUDE_CODE_OAUTH_TOKEN`.
 - Codex: `$CODEX_HOME/auth.json` (default `~/.codex/auth.json`).
-- Cursor: Cursor's local `state.vscdb` or `CURSOR_SESSION_TOKEN`.
+- Cursor: Cursor's local `state.vscdb` or `CURSOR_SESSION_TOKEN`. If you set
+  `CURSOR_USAGE_FILE`, the cost reader uses that replay file instead of fetching
+  usage events. This does not disable separate quota-summary requests.
 - Grok Build: `$GROK_HOME/auth.json` (default `~/.grok/auth.json`).
 - Usage logs of Claude Code, Codex, Cursor and Grok Build, for cost estimates and
   session titles.
@@ -45,6 +48,11 @@ delegated to the official `grok` CLI, which saves its own credentials.
 - Cost snapshots and recent usage-analysis reports, which include project paths
   and session titles from your local logs, in `<OS cache directory>/quotabar`
   (`~/Library/Caches/quotabar` on macOS).
+- Cursor usage events downloaded for cost calculations are saved in
+  `<OS cache directory>/quotabar/cursor-usage-replay.json`. This copy contains
+  individual dashboard event rows, which can include charges and token counts,
+  not just the totals displayed in the app. Clearing the QuotaBar cache removes
+  this copy; it does not remove a replay you supplied outside that directory.
 - The model price cache and a local usage ledger, written by the bundled ccstats
   SDK to `<OS cache directory>/ccstats`. The ledger caches usage parsed from
   your local logs, keyed by log file path, so later scans are faster. It never
