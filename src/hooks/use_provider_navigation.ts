@@ -73,16 +73,19 @@ export function useProviderNavigation(
     }
   }, [activeProvider, showTimedToast]);
 
-  const handleSettingsViewToggle = useCallback(() => {
-    const opening = activeView !== 'settings';
-    saveSettingsExpanded(opening);
-    setActiveView(opening ? 'settings' : getSavedTab());
-  }, [activeView]);
-
   const handleCloseSettings = useCallback(() => {
-    saveSettingsExpanded(false);
-    setActiveView(getSavedTab());
-  }, []);
+    if (!workspace) saveSettingsExpanded(false);
+    setActiveView(workspace ? 'all' : getSavedTab());
+  }, [setActiveView, workspace]);
+
+  const handleSettingsViewToggle = useCallback(() => {
+    if (activeView === 'settings') {
+      handleCloseSettings();
+      return;
+    }
+    if (!workspace) saveSettingsExpanded(true);
+    setActiveView('settings');
+  }, [activeView, handleCloseSettings, setActiveView, workspace]);
 
   const handleQuit = async () => {
     try {
