@@ -533,12 +533,17 @@ fn parse_products(value: &serde_json::Value) -> Vec<GrokProductUsage> {
         .collect()
 }
 
-fn product_usage_percents_complete(value: &serde_json::Value) -> bool {
-    value.as_array().is_some_and(|items| {
-        items
-            .iter()
-            .all(|item| parse_percent(&item["usagePercent"]).is_some())
-    })
+fn product_usage_percent_sum(value: &serde_json::Value) -> Option<f64> {
+    let items = value.as_array()?;
+    if items.is_empty() {
+        return None;
+    }
+    // A missing display name must not drop a measured share from the pool.
+    items
+        .iter()
+        .map(|item| parse_percent(&item["usagePercent"]))
+        .sum::<Option<f64>>()
+        .map(clamp_percent)
 }
 
 fn scale_used_pct(pool_pct: Option<f64>, products: &[GrokProductUsage]) -> Result<f64, String> {
@@ -684,18 +689,8 @@ fn parse_billing_payload(data: &serde_json::Value, email: Option<String>) -> Gro
     };
 
     let products = parse_products(&config["productUsage"]);
-    let percentage = parse_percent(&config["creditUsagePercent"]).or_else(|| {
-        if products.is_empty() || !product_usage_percents_complete(&config["productUsage"]) {
-            None
-        } else {
-            Some(clamp_percent(
-                products
-                    .iter()
-                    .filter_map(|product| product.usage_percent)
-                    .sum(),
-            ))
-        }
-    });
+    let percentage = parse_percent(&config["creditUsagePercent"])
+        .or_else(|| product_usage_percent_sum(&config["productUsage"]));
     let (period_type, period_label, period_started_at, reset_at) = period_from_config(config);
     let extra = match (
         parse_cent(&config["onDemandUsed"]),
@@ -1065,6 +1060,30 @@ mod tests {
         let data = parse_billing_payload(&payload, None);
         assert_eq!(data.percentage, Some(20.0));
         assert_eq!(data.period_label.as_deref(), Some("Monthly"));
+    }
+
+    #[test]
+    fn fallback_sums_measured_rows_even_without_a_product_name() {
+        for unnamed in [
+            json!({"usagePercent": 70.0}),
+            json!({"product": null, "usagePercent": 70.0}),
+        ] {
+            let mut config = json!({"productUsage": [
+                {"product": "GrokBuild", "usagePercent": 12.5}, unnamed.clone()
+            ]});
+            let data = parse_billing_payload(&config, None);
+            assert_eq!(data.percentage, Some(82.5));
+            assert_eq!(data.products.len(), 1);
+            assert_eq!(data.products[0].label, "Build");
+
+            config["creditUsagePercent"] = json!(9.0);
+            assert_eq!(parse_billing_payload(&config, None).percentage, Some(9.0));
+
+            let only_unnamed = parse_billing_payload(&json!({"productUsage": [unnamed]}), None);
+            assert!(only_unnamed.connected);
+            assert_eq!(only_unnamed.percentage, Some(70.0));
+            assert!(only_unnamed.products.is_empty());
+        }
     }
 
     #[test]
