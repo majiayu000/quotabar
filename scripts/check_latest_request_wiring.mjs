@@ -233,8 +233,8 @@ function validate_await_operand(await_expression, await_statement, config) {
       ensure(parts !== null && parts.owner_name === 'backend', `${config.path}:${config.function_name} Promise.all array elements must be direct backend calls`);
       validate_backend_call(element, parts.method_name, config);
       return parts.method_name;
-    }).sort();
-    ensure(same_strings(element_methods, expected_methods), `${config.path}:${config.function_name} Promise.all array dataflow is wrong`);
+    });
+    ensure(same_strings(element_methods, config.backend_methods), `${config.path}:${config.function_name} Promise.all array dataflow is wrong`);
     return;
   }
 
