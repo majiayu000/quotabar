@@ -176,6 +176,9 @@ export function checkWeeklyQuotaWindow(
   }
   const observedAt = Date.parse(quota.observedAt);
   const now = Date.now();
+  if ((officialReset ?? 0) * 1000 <= now) {
+    return { ok: false, kind: 'hard', message: t("The official weekly quota window is unavailable.") };
+  }
   if (!Number.isFinite(observedAt)) {
     return { ok: false, kind: 'hard', message: t("The local pace snapshot has an invalid observation time.") };
   }

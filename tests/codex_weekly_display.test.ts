@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   getLocalCapacityUnavailableMessage, getWeeklyTokenCapacity, communityIsStale,
-  remainingWorkload, weeklyPaceForecast,
+  remainingWorkload, weeklyPaceForecast, checkWeeklyQuotaWindow,
 } from '../src/services/codex_weekly_display';
 
 describe('local capacity unavailable copy', () => {
@@ -74,4 +74,30 @@ describe('Codex 6.3 capacity and remaining work', () => {
     expect(weeklyPaceForecast(fast, now)?.kind).toBe('before_reset');
     expect(weeklyPaceForecast(fast, Date.parse(fast.resetsAt))).toBeUndefined();
   });
+});
+
+it('stops local pace at the official reset despite tolerated clock skew', () => {
+  const now = Date.parse('2026-12-28T12:00:00Z');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    const quota = {
+      observedAt: '2026-12-28T11:55:00Z',
+      resetsAt: '2026-12-28T12:02:00Z',
+      estimatedDepletionAt: '2026-12-28T12:01:00Z',
+      windowMinutes: 10080, usedPct: 40, remainingPct: 60,
+      projectedPctAtReset: 110, status: 'likely_exhausted' as const,
+    };
+    const forecast = (officialOffsetSec: number) => {
+      const check = checkWeeklyQuotaWindow(quota, {
+        usedPercent: 40, windowMinutes: 10080,
+        resetsAt: now / 1000 + officialOffsetSec,
+      });
+      return weeklyPaceForecast(check.ok ? quota : null, now);
+    };
+    expect(forecast(-60)).toBeUndefined();
+    expect(forecast(0)).toBeUndefined();
+    expect(forecast(180)?.kind).toBe('before_reset');
+  } finally {
+    clock.mockRestore();
+  }
 });
