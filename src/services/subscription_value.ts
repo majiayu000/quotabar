@@ -72,6 +72,7 @@ export function providerValue(report: AnalysisReport, provider: PlanPriceProvide
   const excludedModels = summary.models.filter((model) => excluded.includes(model.model) && model.tokens.total_tokens > 0).map((model) => model.model);
   let valueUsd = summary.cost_usd;
   let lowerBound = summary.api_equivalent_cost_coverage?.cost_is_lower_bound === true;
+  let estimated = summary.cost_kind !== 'real' || summary.pricing_source !== 'recorded';
   if (summary.models.some((model) => excluded.includes(model.model))) {
     // Recompute from the remaining models so the excluded pool neither adds
     // value nor makes the remaining estimate look incomplete.
@@ -79,9 +80,10 @@ export function providerValue(report: AnalysisReport, provider: PlanPriceProvide
     const known = included.filter((model) => model.cost_usd !== null).map((model) => model.cost_usd as number);
     valueUsd = included.length === 0 ? 0 : known.length ? sum(known) : null;
     lowerBound = included.some(isLowerBoundModel);
+    estimated = included.some((model) => model.cost_usd !== null
+      && (model.cost_kind !== 'real' || model.pricing_source !== 'recorded'));
   }
   lowerBound = lowerBound || sourceFailed || summary.parse_error_entries > 0;
-  const estimated = summary.cost_kind !== 'real' || summary.pricing_source !== 'recorded';
   return { provider, available: true, valueUsd, lowerBound, estimated, excludedModels };
 }
 
