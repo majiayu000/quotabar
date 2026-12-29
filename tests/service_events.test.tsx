@@ -96,6 +96,26 @@ describe('useServiceEvents 100% crossings', () => {
     await act(async () => renderer.unmount());
   });
 
+  it('delivers an enabled warning on a jump past a disabled critical threshold', async () => {
+    const logEvent = vi.fn();
+    const settings = { ...ALL_ON, q95: false, q100: false };
+    const props = (codex: number) => ({
+      used: { ...defaultServiceMap<number | null>(null), codex }, settings, logEvent,
+    });
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = create(createElement(Host, props(70))); });
+    await act(async () => { renderer.update(createElement(Host, props(96))); });
+    await act(async () => { renderer.update(createElement(Host, props(97))); });
+
+    expect(logEvent.mock.calls.map(([level, text]) => [level, renderText(text)])).toEqual([
+      ['critical', 'Codex remaining quota fell to 5% or less'],
+    ]);
+    expect(vi.mocked(notifications.notify).mock.calls.map((call) => renderText(call[1]))).toEqual([
+      'Codex remaining quota fell to 20% or less',
+    ]);
+    await act(async () => renderer.unmount());
+  });
+
   it('does not notify 100% when the toggle is off, but still logs', async () => {
     const logEvent = vi.fn();
     let renderer!: ReactTestRenderer;

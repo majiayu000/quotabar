@@ -75,25 +75,16 @@ export function useServiceEvents(
       }
 
       if (before.used != null && after.used != null) {
-        if (before.used < 95 && after.used >= 95) {
-          logEvent('critical', message("{p0} remaining quota fell to 5% or less", { p0: label }));
-          if (notifSettings.q95) {
-            void notify(
-              'QuotaBar',
-              message("{p0} remaining quota fell to 5% or less", { p0: label }),
-              createNotificationFailureOptions(logEvent),
-            );
-          }
-        } else if (before.used < 80 && after.used >= 80) {
-          logEvent('warning', message("{p0} remaining quota fell to 20% or less", { p0: label }));
-          if (notifSettings.q80) {
-            void notify(
-              'QuotaBar',
-              message("{p0} remaining quota fell to 20% or less", { p0: label }),
-              createNotificationFailureOptions(logEvent),
-            );
-          }
-        }
+        const critical = before.used < 95 && after.used >= 95
+          ? message("{p0} remaining quota fell to 5% or less", { p0: label }) : null;
+        const warning = before.used < 80 && after.used >= 80
+          ? message("{p0} remaining quota fell to 20% or less", { p0: label }) : null;
+        if (critical) logEvent('critical', critical);
+        else if (warning) logEvent('warning', warning);
+
+        // Log the highest crossing, but deliver the highest enabled crossing.
+        const alert = (notifSettings.q95 && critical) || (notifSettings.q80 && warning);
+        if (alert) void notify('QuotaBar', alert, createNotificationFailureOptions(logEvent));
         if (before.used < 100 && after.used >= 100) {
           logEvent('critical', message("{p0} remaining quota reached 0%", { p0: label }));
           if (notifSettings.q100) {
