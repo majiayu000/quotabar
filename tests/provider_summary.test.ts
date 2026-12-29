@@ -242,6 +242,18 @@ describe('provider summary helpers', () => {
     expect(summaries.find((summary) => summary.id === 'cursor')?.statusText).toBe('0% remaining');
   });
 
+  test('reports independently measured Grok extra credits without inventing a pool reading', () => {
+    const result = {
+      connected: true, products: [], resetAt: '2027-01-01T00:00:00Z',
+      extra: { onDemandUsedCents: 300, onDemandCapCents: 5000, prepaidBalanceCents: 0 },
+    };
+    expect(buildGrokQuotaWindows(result)).toEqual([
+      { provider: 'grok', providerLabel: 'Grok', label: 'Extra credits', usedPercent: 6 },
+    ]);
+    expect(buildGrokQuotaWindows({ ...result, extra: { ...result.extra, prepaidBalanceCents: null } })).toEqual([]);
+    expect(buildGrokQuotaWindows({ ...result, connected: false })).toEqual([]);
+  });
+
   test('builds grok weekly pool and extra-credit windows', () => {
     const windows = buildGrokQuotaWindows({
       connected: true,

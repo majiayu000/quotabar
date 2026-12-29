@@ -243,24 +243,30 @@ export function grokPoolWindowLabel(data: Pick<GrokData, 'periodType' | 'periodL
 }
 
 export function buildGrokQuotaWindows(grokData: GrokData | null): QuotaWindowSummary[] {
-  if (!grokData?.connected || typeof grokData.percentage !== 'number') return [];
-  const windows: QuotaWindowSummary[] = [{
-    provider: 'grok',
-    providerLabel: SERVICE_META.grok.label,
-    label: grokPoolWindowLabel(grokData),
-    usedPercent: grokData.percentage,
-    resetLabel: grokData.resetAt
-      ? formatResetTime(grokData.resetAt, { expiredLabel: t("soon") })
-      : undefined,
-    resetAtMs: resetAtMsFromValue(grokData.resetAt),
-  }];
+  if (!grokData?.connected) return [];
+  const windows: QuotaWindowSummary[] = [];
+  if (typeof grokData.percentage === 'number' && Number.isFinite(grokData.percentage)) {
+    windows.push({
+      provider: 'grok',
+      providerLabel: SERVICE_META.grok.label,
+      label: grokPoolWindowLabel(grokData),
+      usedPercent: grokData.percentage,
+      resetLabel: grokData.resetAt
+        ? formatResetTime(grokData.resetAt, { expiredLabel: t("soon") })
+        : undefined,
+      resetAtMs: resetAtMsFromValue(grokData.resetAt),
+    });
+  }
   const extra = grokData.extra;
   if (
     extra
     && typeof extra.onDemandUsedCents === 'number'
     && Number.isFinite(extra.onDemandUsedCents)
     && typeof extra.onDemandCapCents === 'number'
+    && Number.isFinite(extra.onDemandCapCents)
     && extra.onDemandCapCents > 0
+    && typeof extra.prepaidBalanceCents === 'number'
+    && Number.isFinite(extra.prepaidBalanceCents)
   ) {
     windows.push({
       provider: 'grok',
