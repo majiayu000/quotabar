@@ -52,3 +52,13 @@ it('keeps genuine capacity despite malformed neighbors but rejects genuine ambig
   assert.equal(refresh([null, row, { ...row, sampleCount: '2' }]), 1200);
   assert.equal(refresh([row, row]), null);
 });
+
+it('ignores rows with unusable token capacity before checking for ambiguity', () => {
+  for (const capacity of [undefined, null, 0, -1, '1200']) {
+    const malformed = { ...row, fullWindowRawContext: capacity };
+    assert.equal(refresh([malformed]), null);
+    assert.equal(refresh([row, malformed]), 1200);
+    assert.equal(refresh([malformed, row]), 1200);
+  }
+  assert.equal(refresh([row, { ...row, fullWindowRawContext: 2400 }]), null);
+});
