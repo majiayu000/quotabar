@@ -8,7 +8,7 @@ export function projectLabel(raw: string) {
   try { path = decodeURIComponent(raw); } catch { /* Keep malformed source paths readable and selectable. */ }
   const parts = path.split(/[\\/]/).filter(Boolean);
   const compact = path.replace(/^\/Users\/[^/]+(?=\/|$)/, '~').replace(/^\/home\/[^/]+(?=\/|$)/, '~').replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/, '~');
-  return { name: parts[parts.length - 1] || path, path, compact: compact.length > 64 ? `${compact.slice(0, 26)}…${compact.slice(-35)}` : compact };
+  return { name: parts[parts.length - 1] || path, path, homePath: compact, compact: compact.length > 64 ? `${compact.slice(0, 26)}…${compact.slice(-35)}` : compact };
 }
 
 export default function ProjectPicker({ report, value, onChange }: {
@@ -38,8 +38,9 @@ export default function ProjectPicker({ report, value, onChange }: {
     return () => document.removeEventListener('pointerdown', outside);
   }, [open]);
   const paths = [...new Set([...(report?.available_projects ?? []), ...(value === 'all' ? [] : [value])])];
+  const needle = query.trim().toLocaleLowerCase();
   const options = paths.map((raw) => ({ raw, ...projectLabel(raw) }))
-    .filter((item) => item.path.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    .filter((item) => [item.path, item.homePath, item.compact].some((path) => path.toLocaleLowerCase().includes(needle)))
     .sort((a, b) => (activity.get(b.raw) ?? 0) - (activity.get(a.raw) ?? 0) || a.path.localeCompare(b.path));
   function choose(raw: string) { onChange(raw); setOpen(false); trigger.current?.focus(); }
   // WebKit on macOS does not focus a clicked <button>. Without a focusable ancestor the search box would blur
