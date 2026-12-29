@@ -10,7 +10,7 @@ export function usePlanPrices(): [PlanPrices, (next: PlanPrices) => void] {
     planPriceListeners.add(setPrices);
     const sync = (event: StorageEvent) => {
       if (event.key !== PLAN_PRICES_STORAGE_KEY && event.key !== null) return;
-      const result = readSavedPlanPrices();
+      const result = readSavedPlanPrices(true);
       if (result.status !== 'failure') setPrices(result.status === 'value' ? result.value : {});
     };
     if (typeof window !== 'undefined') window.addEventListener('storage', sync);

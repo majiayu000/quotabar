@@ -109,6 +109,27 @@ describe('shared plan prices', () => {
     expect(states.overview[0]).toEqual({});
   });
 
+  it.each(['replace', 'clear'])('reconciles a failed edit after an external %s', async (action) => {
+    await mount();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setItem.mockImplementationOnce(() => { throw new Error('temporarily full'); });
+    await act(async () => states.settings[1]({ codex: 20 }));
+    const expected = action === 'replace' ? { claude: 30 } : {};
+    if (action === 'replace') store.set(PLAN_PRICES_STORAGE_KEY, JSON.stringify(expected));
+    else store.delete(PLAN_PRICES_STORAGE_KEY);
+
+    await storageEvent('unrelated');
+    expect(states.overview[0]).toEqual({ codex: 20 });
+    const read = vi.spyOn(localStorage, 'getItem').mockImplementation(() => { throw new Error('busy'); });
+    await storageEvent(action === 'clear' ? null : PLAN_PRICES_STORAGE_KEY);
+    expect(states.overview[0]).toEqual({ codex: 20 });
+    read.mockRestore();
+    await storageEvent(action === 'clear' ? null : PLAN_PRICES_STORAGE_KEY);
+    expect(states.overview[0]).toEqual(expected);
+    expect(states.settings[0]).toEqual(expected);
+    expect(setItem).toHaveBeenCalledTimes(1);
+  });
+
   it('shares the session value and reports one failure when persistence fails', async () => {
     const error = new Error('storage unavailable');
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
