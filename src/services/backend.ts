@@ -1,5 +1,6 @@
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '@tauri-apps/api/core';
+import { remainingPercent } from '../utils/quota_format';
 import type {
   AntigravityData,
   CodexData,
@@ -69,7 +70,10 @@ export function normalizeTrayIpcPercentage(percentage: number | null): number | 
   if (!Number.isFinite(percentage)) {
     throw new Error('Tray percentage must be finite');
   }
-  return Math.min(255, Math.max(0, Math.round(percentage)));
+  // The native tray subtracts this integer from 100. Round the displayed
+  // remainder first, as the panel does, including at half-percent boundaries.
+  if (percentage <= 100) return 100 - remainingPercent(percentage);
+  return Math.min(255, Math.round(percentage));
 }
 
 let analysisRequestSequence = 0;
