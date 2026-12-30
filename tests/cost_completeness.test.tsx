@@ -266,3 +266,40 @@ it('updates a mounted budget bar on storage changes without reloading usage', as
     vi.unstubAllGlobals();
   }
 });
+
+it('counts only budgeted services in the combined bar, including after a storage edit', async () => {
+  const key = 'claude-quota-monthly-budgets';
+  const events = new EventTarget();
+  vi.stubGlobal('window', events);
+  const sources = ['claude', 'codex', 'cursor'] as const;
+  const cost = { claude: 10, codex: 90, cursor: null };
+  const load = vi.spyOn(backend, 'getCostOverview').mockImplementation(async (source) => ({
+    ...overview([range({ range: 'month', cost: cost[source], costUsd: cost[source] })]), source,
+  }));
+  vi.spyOn(backend, 'getCostDaily').mockImplementation(async (source) => ({
+    source, currency: 'USD', generatedAt: '2026-08-24T08:00:00Z', cached: false, days: [],
+  }));
+  let renderer!: ReactTestRenderer;
+  const bars = () => renderer.root.findAllByProps({ 'aria-label': 'Monthly API-equivalent budget used' });
+  const update = async (budgets: Record<string, number>) => {
+    localStorage.setItem(key, JSON.stringify(budgets));
+    await act(async () => { events.dispatchEvent(Object.assign(new Event('storage'), { key })); });
+  };
+  try {
+    localStorage.setItem(key, JSON.stringify({ claude: 20 }));
+    await act(async () => { renderer = create(<CostSummarySection source={sources} autoRefreshIntervalMs={0} />); });
+    expect(bars()[0].props['aria-valuetext']).toBe('50% of monthly budget used');
+    expect(renderer.root.findByProps({ className: 'cost-range-value' }).props.title).toBe('$100.00');
+    await update({ claude: 20, codex: 180 });
+    expect(bars()[0].props['aria-valuetext']).toBe('50% of monthly budget used');
+    await update({ claude: 20, cursor: 50 });
+    expect(bars()).toHaveLength(0);
+    await update({ codex: 45 });
+    expect(bars()[0].props['aria-valuetext']).toBe('200% of monthly budget used');
+    expect(load).toHaveBeenCalledTimes(3);
+  } finally {
+    await act(async () => renderer?.unmount());
+    localStorage.removeItem(key);
+    vi.unstubAllGlobals();
+  }
+});
