@@ -388,6 +388,31 @@ describe('notification delivery commit', () => {
     expect(notificationPlugin.sendNotification).toHaveBeenCalledTimes(1);
   });
 
+  it('uses recovered history without dropping pending or external deliveries', async () => {
+    const now = NOW + 24 * 3_600_000;
+    vi.setSystemTime(now);
+    const key = 'claude-quota-notified';
+    const values = installMemoryStorage();
+    const write = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => { throw new Error(); });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await notify('QuotaBar', 'pending delivery')).toEqual({ status: 'sent' });
+    expect(await notify('QuotaBar', 'pending delivery')).toEqual({ status: 'skipped', reason: 'duplicate' });
+    vi.spyOn(localStorage, 'getItem').mockImplementationOnce(() => { throw new Error(); });
+    expect(await notify('QuotaBar', 'unverified delivery')).toEqual({
+      status: 'failure', message: NOTIFICATION_DEDUPE_FAILURE_MESSAGE,
+    });
+
+    values.set(key, JSON.stringify({ 'external delivery': now - 1 }));
+    expect(await notify('QuotaBar', 'external delivery')).toEqual({ status: 'skipped', reason: 'duplicate' });
+    expect(await notify('QuotaBar', 'new delivery')).toEqual({ status: 'sent' });
+    expect(JSON.parse(values.get(key)!)).toEqual({
+      'external delivery': now - 1, 'pending delivery': now, 'new delivery': now,
+    });
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(notificationPlugin.sendNotification).toHaveBeenCalledTimes(2);
+  });
+
   it('prunes the session timestamp after the 12-hour window', async () => {
     await expect(notify('QuotaBar', 'session expiry')).resolves.toEqual({ status: 'sent' });
     vi.setSystemTime(NOW + 13 * 60 * 60 * 1_000);
