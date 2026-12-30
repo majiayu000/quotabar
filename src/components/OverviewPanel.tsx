@@ -556,9 +556,9 @@ export function AnalysisApp({ visible = true, providerContent, providerView, the
   const sourceLabel = source === 'all' ? t("All available sources") : catalog?.sources.find((item) => item.name === source)?.display_name ?? source ?? t("Waiting to connect");
   const tokens = report?.summaries.reduce((sum, row) => sum + row.summary.tokens.total_tokens, 0) ?? 0;
   const costs = report?.summaries.map((row) => row.summary.cost_usd) ?? [];
-  const partialCost = costs.some((cost) => cost === null) || !!report?.errors.length || !!report?.summaries.some((row) => row.summary.api_equivalent_cost_coverage?.cost_is_lower_bound);
   const malformedRecords = report?.summaries.reduce((sum, row) => sum + row.summary.parse_error_entries, 0) ?? 0;
   const incompleteData = malformedRecords > 0 || !!report?.errors.length;
+  const partialCost = incompleteData || costs.some((cost) => cost === null) || !!report?.summaries.some((row) => row.summary.api_equivalent_cost_coverage?.cost_is_lower_bound);
   const estimatedCost = report?.summaries.some((row) => row.summary.cost_kind !== 'real' || row.summary.pricing_source !== 'recorded');
   const summaryCost = analysisSummaryCost(costs, partialCost, !!estimatedCost);
   const title = ANALYSIS_VIEWS().find(([value]) => value === view)![1];
