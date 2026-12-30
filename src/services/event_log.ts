@@ -15,14 +15,18 @@ const MAX_EVENTS = 50;
 /** Identical event text within this window is treated as a duplicate. */
 const DEDUPE_WINDOW_MS = 30 * 60 * 1000;
 
-export function getSavedEvents(): AppEvent[] {
-  const result = readStorageValue(STORAGE_KEY, (raw) => {
+function readSavedEvents() {
+  return readStorageValue(STORAGE_KEY, (raw) => {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed) || !parsed.every(isAppEvent)) {
       throw new Error('Invalid saved event history');
     }
     return parsed;
   }, { notifyUser: true });
+}
+
+export function getSavedEvents(): AppEvent[] {
+  const result = readSavedEvents();
   return result.status === 'value' ? result.value : [];
 }
 
@@ -72,6 +76,36 @@ export function persistEvents(events: AppEvent[]): boolean {
     preserveSessionValue: true,
     notifyUser: false,
   });
+}
+
+/** Keep new events session-visible while the history on disk cannot be read.
+ * A passive read must never persist a fallback list. Only the tray records events.
+ */
+export function createEventHistory() {
+  let events = getSavedEvents();
+  let pending: AppEvent[] = [];
+  function refresh(): AppEvent[] {
+    const result = readSavedEvents();
+    if (result.status === 'failure') return events;
+    const saved = result.status === 'value' ? result.value : [];
+    events = pending.reduceRight((rows, event) =>
+      appendEvent(rows, event.level, event.text, Date.parse(event.time), event.id), saved);
+    // A failed write is already kept in the storage adapter's session shadow.
+    if (events !== saved) persistEvents(events);
+    pending = [];
+    return events;
+  }
+  return {
+    snapshot: () => events,
+    refresh,
+    add(level: EventLevel, text: DisplayText, writable: boolean, now = Date.now()) {
+      const id = `${now}-${Math.random().toString(36).slice(2, 8)}`;
+      events = appendEvent(events, level, text, now, id);
+      if (!writable) return events;
+      pending = appendEvent(pending, level, text, now, id);
+      return refresh();
+    },
+  };
 }
 
 export function recordEvent(

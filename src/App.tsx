@@ -29,7 +29,7 @@ import {
   saveTrayStyle,
   type TrayStyle,
 } from './services/tray_style';
-import { appendEvent, getSavedEvents, persistEvents, type AppEvent, type EventLevel } from './services/event_log';
+import { createEventHistory, type EventLevel } from './services/event_log';
 import {
   getSavedSwitcherVisibility,
   saveSwitcherVisibility,
@@ -176,7 +176,8 @@ export default function App({ workspace = false }: { workspace?: boolean }) {
   const [trayStyle, setTrayStyle] = useState<TrayStyle>(getSavedTrayStyle);
   const [trayCycle, setTrayCycle] = useState<boolean>(getSavedTrayCycle);
   const [trayCycleIndex, setTrayCycleIndex] = useState(0);
-  const [events, setEvents] = useState<AppEvent[]>(getSavedEvents);
+  const [eventHistory] = useState(createEventHistory);
+  const [events, setEvents] = useState(eventHistory.snapshot);
   const [notifSettings, setNotifSettings] = useState<NotificationSettings>(getSavedNotificationSettings);
   const bonusReadyPrevRef = useRef<{ exhausted: boolean; availableCount: number } | null>(null);
   const [savedSwitcherVisibility, setSwitcherVisibility] = useState<SwitcherVisibility | null>(getSavedSwitcherVisibility);
@@ -194,11 +195,11 @@ export default function App({ workspace = false }: { workspace?: boolean }) {
       setTrayEnabled(getInitialTrayEnabledState()); setTrayStyle(getSavedTrayStyle()); setTrayCycle(getSavedTrayCycle());
       setPanelSections(getSavedPanelSections()); setNotifSettings(getSavedNotificationSettings());
       setQuotaDisplay(getSavedQuotaDisplay());
-      setSwitcherVisibility(getSavedSwitcherVisibility()); setEvents(getSavedEvents());
+      setSwitcherVisibility(getSavedSwitcherVisibility()); setEvents(eventHistory.refresh());
     };
     window.addEventListener('storage', syncPreferences);
     return () => window.removeEventListener('storage', syncPreferences);
-  }, []);
+  }, [eventHistory]);
 
   const setServiceConnected = useCallback((service: TrayServiceName, value: boolean) => {
     setConnected((prev) => (prev[service] === value ? prev : { ...prev, [service]: value }));
@@ -414,14 +415,8 @@ export default function App({ workspace = false }: { workspace?: boolean }) {
   }, [trayCycle, workspace]);
 
   const logEvent = useCallback((level: EventLevel, text: DisplayText) => {
-    const now = Date.now();
-    const id = `${now}-${Math.random().toString(36).slice(2, 8)}`;
-    setEvents((prev) => appendEvent(prev, level, text, now, id));
-  }, []);
-
-  useEffect(() => {
-    if (!workspace) persistEvents(events);
-  }, [events, workspace]);
+    setEvents(eventHistory.add(level, text, !workspace));
+  }, [eventHistory, workspace]);
 
   useServiceEvents(quota, connected, usedPercent, notifSettings, logEvent, !workspace, providerQuotaWindows.cursor);
 
