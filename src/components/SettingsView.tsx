@@ -358,7 +358,9 @@ export default function SettingsView({
                   step="1"
                   placeholder={t("none")}
                   value={planPrices[provider] ?? ''}
-                  onChange={(event) => setPlanPrices(withPlanPrice(planPrices, provider, event.target.value))}
+                  onChange={(event) => {
+                    if (!event.target.validity?.badInput) setPlanPrices(withPlanPrice(planPrices, provider, event.target.value));
+                  }}
                   aria-label={t("{p0} monthly plan price in USD", { p0: SERVICE_META[provider].label })}
                 />
               </span>
@@ -440,7 +442,9 @@ export default function SettingsView({
                 step="1"
                 placeholder={t("none")}
                 value={budgets[source] ?? ''}
-                onChange={(event) => handleBudgetChange(source, event.target.value)}
+                onChange={(event) => {
+                  if (!event.target.validity?.badInput) handleBudgetChange(source, event.target.value);
+                }}
                 aria-label={t("{p0} monthly budget in USD", { p0: SERVICE_META[source].label })}
               />
             </span>

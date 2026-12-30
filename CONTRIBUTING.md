@@ -33,13 +33,13 @@ cargo test --manifest-path src-tauri/Cargo.toml
 For macOS app lifecycle script changes, run `node --test scripts/test_app_lifecycle.mjs`.
 The tests use temporary app directories and simulated process commands.
 
-For release or installer changes, also run:
+For release or installer changes, build the affected installer on its target OS:
 
-```bash
-npm run tauri build -- --bundles app
-```
+- macOS (DMG): `npm run tauri build -- --bundles dmg`
+- Windows (MSI and NSIS): `npm run tauri build -- --bundles msi,nsis`
+- Linux x64 (AppImage): `npm run tauri build -- --bundles appimage`
 
-Use `docs/release.md` for release artifact work.
+These are local packaging checks. See the [artifact workflow](docs/release.md#artifact-workflow) for release verification.
 
 ## Security and Data Rules
 

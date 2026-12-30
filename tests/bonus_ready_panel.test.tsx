@@ -25,7 +25,7 @@ const emptyLimits: CodexRateLimits = {
 const leftoverCredits: CodexResetCredits = {
   connected: true,
   availableCount: 1,
-  credits: [{ status: 'available', expiresAt: '2026-09-10T00:00:00Z' }],
+  credits: [{ status: 'available' }],
 };
 
 const disconnectedCredits: CodexResetCredits = {

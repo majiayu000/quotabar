@@ -3,12 +3,13 @@
 // in Chromium (no dev-only StrictMode double effects),
 // backed by the illustrative IPC mock in scripts/demo/mock_backend.mjs.
 // Usage: node scripts/capture_demo_screenshots.mjs [outputDir]
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { chromium } from 'playwright';
+import { captureDemoPng } from './demo/capture_demo_png.mjs';
 import { installMockBackend } from './demo/mock_backend.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,9 +64,8 @@ try {
       await page.waitForTimeout(1500);
       await page.locator(".weekly-value-card").scrollIntoViewIfNeeded();
     }
-    if (errors.length) throw new Error(`${shot.name}: ${errors.join('; ')}`);
     const file = path.join(outputDir, `${shot.name}.png`);
-    await page.screenshot({ path: file });
+    await writeFile(file, await captureDemoPng(page, shot.name, errors));
     console.log(`captured ${path.relative(root, file)}`);
     await context.close();
   }

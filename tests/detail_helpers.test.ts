@@ -46,9 +46,23 @@ describe('detail helpers', () => {
       { status: 'available', title: 'Missing', expiresAt: 'pending' },
       { status: 'used', title: 'Used', expiresAt: '2026-11-30T10:00:00Z' },
     ];
-    const result = getAvailableResetCredits({ connected: true, availableCount: 5, credits });
+    const result = getAvailableResetCredits({ connected: true, availableCount: 5, credits }, Date.parse('2026-12-01T00:00:00Z'));
     expect(result.map(credit => credit.title)).toEqual(['First', 'Same instant', 'Later', 'Unknown', 'Missing']);
     expect(credits[0].title).toBe('Unknown');
+  });
+
+  test('drops past and exactly expired credits while preserving unknown expiries', () => {
+    const now = Date.parse('2026-12-28T12:00:00Z');
+    const credits = [
+      { status: 'available', title: 'past', expiresAt: new Date(now - 1).toISOString() },
+      { status: 'available', title: 'exact', expiresAt: new Date(now).toISOString() },
+      { status: 'available', title: 'future', expiresAt: new Date(now + 1).toISOString() },
+      { status: 'available', title: 'missing' },
+      { status: 'available', title: 'invalid', expiresAt: 'pending' },
+      { status: 'used', title: 'used', expiresAt: new Date(now + 1).toISOString() },
+    ];
+    expect(getAvailableResetCredits({ connected: true, availableCount: 5, credits }, now)
+      .map((credit) => credit.title)).toEqual(['future', 'missing', 'invalid']);
   });
 
   test('filters and sorts available reset credits only', () => {
@@ -60,7 +74,7 @@ describe('detail helpers', () => {
         { status: 'available', title: 'Later', expiresAt: '2026-07-07T00:00:00Z' },
         { status: 'available', title: 'Sooner', expiresAt: '2026-07-06T00:00:00Z' },
       ],
-    }).map((credit) => credit.title)).toEqual(['Sooner', 'Later']);
+    }, Date.parse('2026-07-01T00:00:00Z')).map((credit) => credit.title)).toEqual(['Sooner', 'Later']);
   });
 });
 

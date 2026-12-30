@@ -98,13 +98,10 @@ export default function GrokPanel({
     const generation = request_generation.begin();
     try {
       setLoading(true);
-      setError(null);
       const data = await backend.getGrokInfo(manual);
       if (!request_generation.isCurrent(generation)) return;
       setGrokData(data);
-      if (data.error) {
-        setError(data.error);
-      }
+      setError(data.error || null);
       onConnectionChange?.(data.connected);
       onUsageChange?.(data.percentage ?? null);
       onQuotaWindowsChange?.(buildGrokQuotaWindows(data));

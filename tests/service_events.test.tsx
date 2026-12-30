@@ -29,17 +29,19 @@ const ALL_ON: NotificationSettings = {
 function Host({
   used,
   settings = ALL_ON,
+  connected = true,
   enabled = true,
   cursorWindows = [],
   logEvent,
 }: {
   used: ServiceMap<number | null>;
   settings?: NotificationSettings;
+  connected?: boolean;
   enabled?: boolean;
   cursorWindows?: Array<{ provider: 'cursor'; providerLabel: string; label: string; usedPercent: number }>;
   logEvent: (level: 'info' | 'warning' | 'critical', text: DisplayText) => void;
 }) {
-  useServiceEvents(null, defaultServiceMap(true), used, settings, logEvent, enabled, cursorWindows);
+  useServiceEvents(null, defaultServiceMap(connected), used, settings, logEvent, enabled, cursorWindows);
   return null;
 }
 
@@ -93,6 +95,44 @@ describe('useServiceEvents 100% crossings', () => {
     ]);
     const hundredOptions = vi.mocked(notifications.notify).mock.calls[1]?.[2];
     expect(typeof hundredOptions?.on_failure).toBe('function');
+    await act(async () => renderer.unmount());
+  });
+
+  it('delivers an enabled warning on a jump past a disabled critical threshold', async () => {
+    const logEvent = vi.fn();
+    const settings = { ...ALL_ON, q95: false, q100: false };
+    const props = (codex: number) => ({
+      used: { ...defaultServiceMap<number | null>(null), codex }, settings, logEvent,
+    });
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = create(createElement(Host, props(70))); });
+    await act(async () => { renderer.update(createElement(Host, props(96))); });
+    await act(async () => { renderer.update(createElement(Host, props(97))); });
+
+    expect(logEvent.mock.calls.map(([level, text]) => [level, renderText(text)])).toEqual([
+      ['critical', 'Codex remaining quota fell to 5% or less'],
+    ]);
+    expect(vi.mocked(notifications.notify).mock.calls.map((call) => renderText(call[1]))).toEqual([
+      'Codex remaining quota fell to 20% or less',
+    ]);
+    await act(async () => renderer.unmount());
+  });
+
+  it.each([
+    [true, ['Codex remaining quota fell to 5% or less', 'Codex remaining quota reached 0%']],
+    [false, []],
+  ] as const)('uses the measured baseline across a quota gap only while connected (%s)', async (connectedDuringGap, expected) => {
+    const logEvent = vi.fn();
+    const props = (codex: number | null, connected = true) => ({
+      used: { ...defaultServiceMap<number | null>(null), codex }, connected, logEvent,
+    });
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = create(createElement(Host, props(94))); });
+    await act(async () => { renderer.update(createElement(Host, props(null, connectedDuringGap))); });
+    expect(notifications.notify).not.toHaveBeenCalled();
+    await act(async () => { renderer.update(createElement(Host, props(100))); });
+    await act(async () => { renderer.update(createElement(Host, props(100))); });
+    expect(vi.mocked(notifications.notify).mock.calls.map((call) => renderText(call[1]))).toEqual(expected);
     await act(async () => renderer.unmount());
   });
 

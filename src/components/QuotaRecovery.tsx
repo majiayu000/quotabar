@@ -9,7 +9,7 @@ export function quotaRecovery(provider: TrayServiceName, error?: string | null) 
   if (!error) return null;
   if (error.includes('429')) return {
     title: t("Quota temporarily unavailable"),
-    description: provider === 'grok'
+    description: provider === 'codex' || provider === 'cursor' || provider === 'grok'
       ? t("The provider is rate limiting quota requests. They will retry on the refresh schedule.")
       : t("The provider is rate limiting quota requests. Automatic refresh is paused; retry manually after the wait."),
     command: null,

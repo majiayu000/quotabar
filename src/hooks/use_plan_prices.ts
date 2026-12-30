@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getSavedPlanPrices, PLAN_PRICES_STORAGE_KEY, savePlanPrices, type PlanPrices } from '../services/plan_prices';
+import { getSavedPlanPrices, readSavedPlanPrices, PLAN_PRICES_STORAGE_KEY, savePlanPrices, type PlanPrices } from '../services/plan_prices';
 
 const planPriceListeners = new Set<(prices: PlanPrices) => void>();
 
@@ -9,7 +9,9 @@ export function usePlanPrices(): [PlanPrices, (next: PlanPrices) => void] {
   useEffect(() => {
     planPriceListeners.add(setPrices);
     const sync = (event: StorageEvent) => {
-      if (event.key === PLAN_PRICES_STORAGE_KEY || event.key === null) setPrices(getSavedPlanPrices());
+      if (event.key !== PLAN_PRICES_STORAGE_KEY && event.key !== null) return;
+      const result = readSavedPlanPrices();
+      if (result.status !== 'failure') setPrices(result.status === 'value' ? result.value : {});
     };
     if (typeof window !== 'undefined') window.addEventListener('storage', sync);
     return () => {

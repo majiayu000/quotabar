@@ -10,6 +10,8 @@ export type StorageReadResult<T> =
 
 export interface StorageReadOptions {
   notifyUser: boolean;
+  /** A later external change supersedes our failed-write shadow after a successful read. */
+  refreshFromStorage?: boolean;
 }
 
 export interface StorageWriteOptions {
@@ -57,7 +59,7 @@ export function readStorageValue<T>(
 ): StorageReadResult<T> {
   let raw: string | null;
   try {
-    const shadowValue = failedWriteShadow.get(key);
+    const shadowValue = options.refreshFromStorage ? undefined : failedWriteShadow.get(key);
     raw = shadowValue === undefined ? localStorage.getItem(key) : shadowValue;
   } catch {
     console.error('Failed to access local storage.');
@@ -65,10 +67,15 @@ export function readStorageValue<T>(
     return { status: 'failure' };
   }
 
-  if (raw === null) return { status: 'missing' };
+  if (raw === null) {
+    if (options.refreshFromStorage) failedWriteShadow.delete(key);
+    return { status: 'missing' };
+  }
 
   try {
-    return { status: 'value', value: decode(raw) };
+    const value = decode(raw);
+    if (options.refreshFromStorage) failedWriteShadow.delete(key);
+    return { status: 'value', value };
   } catch {
     console.error('Failed to decode local storage value.');
     reportReadFailure(options.notifyUser);

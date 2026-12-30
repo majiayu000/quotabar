@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { backend, normalizeTrayIpcPercentage } from '../src/services/backend';
+import { remainingPercent } from '../src/utils/quota_format';
 
 const tauri = vi.hoisted(() => ({
   invoke: vi.fn(() => Promise.resolve()),
@@ -15,6 +16,14 @@ afterEach(() => {
 });
 
 describe('tray IPC percentage boundary', () => {
+  it.each([0.5, 49.5, 99.5])('matches the panel at %s%% used', async (used) => {
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} });
+    await backend.updateTrayIcon('cursor', used, true);
+    expect(tauri.invoke).toHaveBeenCalledWith('update_tray_icon', expect.objectContaining({
+      percentage: 100 - remainingPercent(used),
+    }));
+  });
+
   it('preserves truthful over-limit usage inside the u8 range', async () => {
     vi.stubGlobal('window', { __TAURI_INTERNALS__: {} });
 

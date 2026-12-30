@@ -10,8 +10,7 @@ try {
   const browser = await browserType.launch();
   try {
    const page = await browser.newPage({viewport:{width:1280,height:800}});
-   await page.addInitScript(installMockBackend,{nowIso:'2026-10-05T09:30:00.000Z'});
-   await page.addInitScript(() => {
+   const configurePicker = () => {
     localStorage.setItem('quotabar.language','zh-CN'); localStorage.setItem('claude-quota-theme','dark');
     const original=window.__TAURI_INTERNALS__.invoke;
     window.pickerQueries=[];
@@ -25,8 +24,11 @@ try {
      }
      return result;
     };
-   });
+   };
+   // Playwright does not guarantee an order for separate init scripts.
+   await page.addInitScript({content: `(${installMockBackend})({nowIso:'2026-10-05T09:30:00.000Z'});\n(${configurePicker})();`});
    await page.goto(server.resolvedUrls.local[0]);
+   assert.equal(await page.evaluate(() => Array.isArray(window.pickerQueries)),true,'picker fixture initialized');
    // Locate by aria state too, independent of translated wording.
    const picker=page.locator('.project-picker-trigger'); await picker.waitFor(); await picker.click();
    const dialog=page.getByRole('dialog'); await dialog.waitFor();

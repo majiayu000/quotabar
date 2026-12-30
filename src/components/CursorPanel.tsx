@@ -8,7 +8,7 @@ import SmartTip from './SmartTip';
 import type { CursorData } from '../types/models';
 import { buildCursorQuotaWindows, getCursorTrayUsedPercent, type QuotaWindowSummary } from '../services/provider_summary';
 import { getHighUsageTip } from '../services/detail_helpers';
-import { remainingPercent, getRemainingProgressStyle } from '../utils/quota_format';
+import { formatResetTime, remainingPercent, getRemainingProgressStyle } from '../utils/quota_format';
 import { defaultPanelSections, type PanelSectionVisibility } from '../services/panel_sections';
 import { useLatestRequestGeneration } from '../hooks/use_latest_request_generation';
 import { getQuotaForecast, type QuotaForecastMap } from '../services/quota_forecast';
@@ -46,20 +46,9 @@ function formatCents(cents: number): string {
 }
 
 function formatResetDate(resetAt?: string): string {
-  if (!resetAt) return '';
-  try {
-    const date = new Date(resetAt);
-    if (Number.isNaN(date.getTime())) return '';
-    const now = new Date();
-    const diff = date.getTime() - now.getTime();
-    if (diff <= 0) return t("Resetting soon");
-    const days = Math.round(diff / (1000 * 60 * 60 * 24));
-    if (days >= 2) return t("Resets in {p0} days", { p0: days });
-    const hours = Math.round(diff / (1000 * 60 * 60));
-    return t("Resets in {p0} hours", { p0: hours });
-  } catch {
-    return '';
-  }
+  if (!resetAt || !Number.isFinite(Date.parse(resetAt))) return '';
+  const duration = formatResetTime(resetAt, { expiredLabel: '' });
+  return duration ? t("Resets in {p0}", { p0: duration }) : t("Resetting soon");
 }
 
 export default function CursorPanel({

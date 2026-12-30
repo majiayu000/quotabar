@@ -141,6 +141,35 @@ describe('quota exhaustion forecast', () => {
     expect(Object.keys(history)).toEqual([quotaWindowKey(windows[0])]);
   });
 
+  it.each([undefined, NaN, Infinity])('clears only the window with an unusable reset time (%s)', (resetAtMs) => {
+    const primary = codexWindowIdentity('primary', 300);
+    const secondary = codexWindowIdentity('secondary', 300);
+    const windows = (usedPercent: number, primaryReset?: number): QuotaWindowSummary[] => [
+      { ...primary, providerLabel: 'Codex', usedPercent, resetAtMs: primaryReset },
+      { ...secondary, providerLabel: 'Codex', usedPercent: 60 + (usedPercent - 30) / 10, resetAtMs: resetIn3h },
+    ];
+    let history = {};
+    for (let i = 0; i < 4; i += 1) {
+      history = recordQuotaRead(history, windows(30 + i * 10, resetIn3h), NOW - (3 - i) * 5 * MINUTE);
+    }
+    const primaryKey = quotaWindowKey(primary);
+    const secondaryKey = quotaWindowKey(secondary);
+    expect(forecastQuotaWindows(history, NOW)[primaryKey]?.kind).toBe('before_reset');
+    expect(forecastQuotaWindows(history, NOW)[secondaryKey]).toBeDefined();
+
+    history = recordQuotaRead(history, windows(100, resetAtMs), NOW + MINUTE);
+    const forecasts = forecastQuotaWindows(history, NOW + MINUTE);
+    expect(forecasts[primaryKey]).toBeUndefined();
+    expect(forecasts[secondaryKey]).toBeDefined();
+
+    // Neither the unusable reading nor the older period should seed a new forecast.
+    for (let i = 0; i < 4; i += 1) {
+      const at = NOW + (i + 1) * 5 * MINUTE;
+      history = recordQuotaRead(history, [{ ...primary, providerLabel: 'Codex', usedPercent: 65 + i * 10, resetAtMs: resetIn3h }], at);
+      expect(forecastQuotaWindows(history, at)[primaryKey]?.kind).toBe(i === 3 ? 'before_reset' : undefined);
+    }
+  });
+
   it('labels the result as an estimate', () => {
     const text = formatForecastText({ kind: 'before_reset', exhaustAtMs: NOW + 100 * MINUTE, resetAtMs: resetIn3h }, NOW);
     expect(text).toMatch(/^Estimate: at this pace, runs out ~.+ \(before .+ reset\)$/);

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePlanPrices } from '../src/hooks/use_plan_prices';
-import { PLAN_PRICES_STORAGE_KEY, savePlanPrices } from '../src/services/plan_prices';
+import { PLAN_PRICES_STORAGE_KEY, savePlanPrices, withPlanPrice } from '../src/services/plan_prices';
 import { subscribeStorageWriteFailures } from '../src/services/storage';
 
 type View = 'settings' | 'overview';
@@ -86,6 +86,27 @@ describe('shared plan prices', () => {
     expect(states.settings[0]).toEqual({});
     expect(states.overview[0]).toEqual({});
     expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it.each(['read error', 'invalid JSON'])('keeps both views and unrelated prices after %s', async (failure) => {
+    const saved = { claude: 100, codex: 20 };
+    store.set(PLAN_PRICES_STORAGE_KEY, JSON.stringify(saved));
+    await mount();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const read = vi.spyOn(localStorage, 'getItem');
+    if (failure === 'read error') read.mockImplementation(() => { throw new Error('read unavailable'); });
+    else store.set(PLAN_PRICES_STORAGE_KEY, '{');
+    await storageEvent(PLAN_PRICES_STORAGE_KEY);
+    expect(states.settings[0]).toEqual(saved);
+    expect(states.overview[0]).toEqual(saved);
+    expect(setItem).not.toHaveBeenCalled();
+    read.mockRestore();
+    await act(async () => states.settings[1](withPlanPrice(states.settings[0], 'codex', '30')));
+    expect(JSON.parse(store.get(PLAN_PRICES_STORAGE_KEY)!)).toEqual({ claude: 100, codex: 30 });
+    store.delete(PLAN_PRICES_STORAGE_KEY);
+    await storageEvent(null);
+    expect(states.settings[0]).toEqual({});
+    expect(states.overview[0]).toEqual({});
   });
 
   it('shares the session value and reports one failure when persistence fails', async () => {

@@ -72,8 +72,15 @@ export function recordQuotaRead(
 ): QuotaHistory {
   let next: Record<string, readonly QuotaSample[]> | null = null;
   for (const window of windows) {
-    if (typeof window.resetAtMs !== 'number' || !Number.isFinite(window.usedPercent)) continue;
     const key = quotaWindowKey(window);
+    if (typeof window.resetAtMs !== 'number' || !Number.isFinite(window.resetAtMs) || !Number.isFinite(window.usedPercent)) {
+      // A successful read without usable quota data invalidates any earlier estimate for this window.
+      if ((next ?? history)[key] !== undefined) {
+        next ??= { ...history };
+        delete next[key];
+      }
+      continue;
+    }
     next ??= { ...history };
     next[key] = appendQuotaSample(next[key], {
       at: readAt,

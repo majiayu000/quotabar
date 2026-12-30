@@ -122,13 +122,17 @@ downloaded macOS or Linux files from the directory containing the bundle:
 shasum -a 256 -c SHA256SUMS.txt
 ```
 
-On Linux, `sha256sum -c SHA256SUMS.txt` is also supported. On Windows, compare
-the installer hash with `SHA256SUMS-windows.txt`:
+On Linux, `sha256sum -c SHA256SUMS.txt` is also supported. On Windows, extract
+`quotabar-windows-installers` and run these commands beside `SHA256SUMS-windows.txt`.
+Compare each hash with the manifest entry for the same filename:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\QuotaBar_*.exe
-Get-FileHash -Algorithm SHA256 .\QuotaBar_*.msi
+Get-FileHash -Algorithm SHA256 .\nsis\*.exe
+Get-FileHash -Algorithm SHA256 .\msi\*.msi
 ```
+
+If you downloaded individual release files into one folder, omit the `nsis\` and
+`msi\` prefixes.
 
 For a local macOS smoke test, build the app bundle and install it:
 

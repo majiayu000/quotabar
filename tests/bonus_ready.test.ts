@@ -11,6 +11,12 @@ describe('canReportBonusReady', () => {
     expect(canReportBonusReady({ connected: true }, 100)).toBe(true);
   });
 
+  test('reports zero only when expired rows account for the full API count', () => {
+    const credits = [{ status: 'available', expiresAt: '2000-01-01T00:00:00Z' }];
+    expect(canReportBonusReady({ connected: true, availableCount: 1, credits }, 100, 0)).toBe(true);
+    expect(canReportBonusReady({ connected: true, availableCount: 2, credits }, 100, 0)).toBe(false);
+  });
+
   test('waits when the API count and filtered credits disagree', () => {
     expect(canReportBonusReady({ connected: true, availableCount: 1 }, 100, 0)).toBe(false);
     expect(canReportBonusReady({ connected: true, availableCount: 1 }, 100, 1)).toBe(true);

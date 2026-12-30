@@ -281,7 +281,9 @@ export function mergeCostOverviews(overviews: CostOverview[]): CostOverview {
       validEntries: matching.reduce((total, range) => total + range.validEntries, 0),
       skippedEntries: matching.reduce((total, range) => total + range.skippedEntries, 0),
       parseErrorEntries,
-      costKind: mergeCostKinds(matching.map((range) => range.costKind)),
+      costKind: mergeCostKinds(matching
+        .filter((range) => range.costKind !== 'none' || range.validEntries !== 0)
+        .map((range) => range.costKind)),
       estimatedCost: sumNullable(matching.map((range) => range.estimatedCost)),
       estimatedCostUsd: sumNullable(matching.map((range) => range.estimatedCostUsd)),
       elapsedMs: matching.reduce((total, range) => total + range.elapsedMs, 0),

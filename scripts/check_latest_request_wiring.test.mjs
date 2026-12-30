@@ -481,3 +481,16 @@ test('rejects an Antigravity interval zero branch after setInterval', () => {
     /interval zero guard/,
   );
 });
+
+test('rejects exchanging the positions of two distinct Codex results', () => {
+  const sources = read_owner_sources();
+  const original = sources.get(paths.codex);
+  let changed = 0;
+  const swapped = original.replace(/backend\.(getCodexInfo|getCodexRateLimits)\(\)/g, (_, method) => {
+    changed++;
+    return method === 'getCodexInfo' ? 'backend.getCodexRateLimits()' : 'backend.getCodexInfo()';
+  });
+  assert.equal(changed, 2);
+  sources.set(paths.codex, swapped);
+  assert.throws(() => check_latest_request_wiring(sources), /Promise\.all array dataflow is wrong/);
+});

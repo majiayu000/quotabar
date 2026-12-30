@@ -18,16 +18,24 @@ const TRAY_DEFAULT_ENABLED: Record<TrayServiceName, boolean> = {
   antigravity: false,
 };
 
+// A storage event can arrive while this webview temporarily cannot read its preferences.
+const lastKnownEnabled: Partial<Record<TrayServiceName, boolean>> = {};
+
 export function getSavedTrayEnabled(service: TrayServiceName): boolean {
   const result = readStorageValue(TRAY_STORAGE_KEYS[service], (raw) => {
     if (raw === 'false') return false;
     if (raw === 'true') return true;
+    delete lastKnownEnabled[service];
     throw new Error('Invalid saved tray visibility');
   }, { notifyUser: true });
-  return result.status === 'value' ? result.value : TRAY_DEFAULT_ENABLED[service];
+  if (result.status !== 'failure') {
+    lastKnownEnabled[service] = result.status === 'value' ? result.value : TRAY_DEFAULT_ENABLED[service];
+  }
+  return lastKnownEnabled[service] ?? TRAY_DEFAULT_ENABLED[service];
 }
 
 export function saveTrayEnabled(service: TrayServiceName, enabled: boolean): boolean {
+  lastKnownEnabled[service] = enabled;
   return writeStorageItem(TRAY_STORAGE_KEYS[service], String(enabled), {
     preserveSessionValue: true,
     notifyUser: true,

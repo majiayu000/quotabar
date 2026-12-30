@@ -203,6 +203,11 @@ describe('panel shell UI', () => {
     expect(css).toMatch(/\.settings-group \.event-row \{[^}]*display: flex;/s);
   });
 
+  it('lets workspace Codex quota bars keep their usage-dependent color', () => {
+    const css = readFileSync(new URL('../src/styles/workspace.css', import.meta.url), 'utf8');
+    expect(css).not.toMatch(/\.analysis-provider-content\s+\.codex-content\s+\.progress-fill\s*\{[^}]*\bbackground(?:-color)?\s*:[^;}]*!important\b/i);
+  });
+
   it('keeps tray cost tiles even, including the primary range', () => {
     const css = readFileSync(new URL('../src/styles/compact.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.app\.quota-detail \.cost-range,\s*html:not\(\.analysis-document\) \.app\.quota-detail \.cost-range\.active \{[^}]*box-shadow: none;/s);

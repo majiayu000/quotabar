@@ -38,3 +38,29 @@ it('counts dates with records even when they report zero tokens', () => {
   expect(html).toContain('aria-label="2026-03-02 · 0 Tokens"');
   expect(html).toContain('aria-label="2026-03-03 · 11 Tokens"');
 });
+
+it.each(['parse error', 'source error', 'complete'] as const)('labels daily calendar totals for a %s report', (kind) => {
+  const report: AnalysisReport = {
+    since: '2026-03-02', until: '2026-03-03', timezone: 'UTC', generated_at: '2026-03-03T12:00:00Z',
+    available_models: [], available_projects: [], hourly: [], projects: [],
+    errors: kind === 'source error' ? ['one source unavailable'] : [],
+    summaries: [{ source: 'codex', summary: {
+      valid_entries: 1, skipped_entries: 0, parse_error_entries: kind === 'parse error' ? 1 : 0, models: [],
+      currency: 'USD', cost: null, cost_usd: null, cost_kind: 'unknown', pricing_source: 'unknown',
+      api_equivalent_cost_coverage: null, tokens: { input_tokens: 7, output_tokens: 0, cache_creation_tokens: 0,
+        cache_read_tokens: 0, reasoning_tokens: 0, reported_total_adjustment: 0, total_tokens: 7, cache_hit_rate: null },
+    } }],
+    history: [{ source_name: 'codex', display_name: 'Codex', currency: 'USD', points: [{
+      date: '2026-03-03', records: 1, tokens: { total_tokens: 7 }, cost: null, cost_usd: null,
+      cost_status: 'unknown', cost_kind: 'unknown', pricing_source: 'unknown', api_equivalent_cost_coverage: null,
+    }] }],
+  };
+  const html = renderToStaticMarkup(createElement(UsageActivity, { report, onDate: () => {} }));
+  const expected = kind === 'complete'
+    ? ['2026-03-02 · 0 Tokens', '2026-03-03 · 7 Tokens']
+    : ['2026-03-02 · — Tokens · Incomplete data', '2026-03-03 · ≥ 7 Tokens · Incomplete data'];
+  for (const label of expected) {
+    expect(html).toContain(`aria-label="${label}"`);
+    expect(html).toContain(`title="${label}"`);
+  }
+});

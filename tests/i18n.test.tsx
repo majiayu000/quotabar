@@ -90,6 +90,34 @@ describe('language ownership', () => {
     unsubscribe();
   });
 
+  it.each(['en', null] as const)('adopts a later external language change after a failed save: %s', (external) => {
+    stored.set(LANGUAGE_STORAGE_KEY, 'system');
+    const stop = initializeI18n();
+    try {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => { throw new Error('Disk full'); });
+      expect(setLanguagePreference('zh-CN')).toBe(false);
+      listeners.get('storage')!({ key: 'unrelated' });
+      expect(getLocale()).toBe('zh-CN');
+      vi.spyOn(localStorage, 'getItem').mockImplementationOnce(() => { throw new Error('Read unavailable'); });
+      listeners.get('storage')!({ key: LANGUAGE_STORAGE_KEY });
+      expect(getLocale()).toBe('zh-CN');
+      if (external === null) stored.clear();
+      else stored.set(LANGUAGE_STORAGE_KEY, external);
+      listeners.get('storage')!({ key: external === null ? null : LANGUAGE_STORAGE_KEY });
+      expect(getLanguagePreference()).toBe(external ?? 'system');
+      expect(document.documentElement.lang).toBe('en');
+    } finally {
+      stop();
+    }
+    const restart = initializeI18n();
+    try {
+      expect(getLanguagePreference()).toBe(external ?? 'system');
+    } finally {
+      restart();
+    }
+  });
+
   it('keeps complete matching placeholders and interpolates user values only once', () => {
     const parameters = (value: string) => [...new Set([...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
     for (const [key, english] of Object.entries(messages.en)) {

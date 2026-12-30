@@ -527,7 +527,10 @@ export function AnalysisApp({ visible = true, providerContent, providerView, the
     if (!source) return;
     const force = previousRefresh.current !== refresh;
     previousRefresh.current = refresh;
-    if (!force && cachedResponses.current[key]?.report && Date.now() - Date.parse(cachedResponses.current[key].report!.generated_at) < 60_000) return;
+    if (!force && cachedResponses.current[key]?.report && Date.now() - Date.parse(cachedResponses.current[key].report!.generated_at) < 60_000) {
+      setLoadingKey(null);
+      return;
+    }
     let cancelled = false;
     setLoadingKey(key); setCacheNotice(null); setProgressText(message("Loading local statistics…"));
     let freshSucceeded = false;

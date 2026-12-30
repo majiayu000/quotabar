@@ -37,6 +37,8 @@ const STORAGE_KEY = 'claude-quota-notifications';
 const NOTIFY_DEDUPE_WINDOW_MS = 12 * 60 * 60 * 1000;
 const DEDUPE_STORAGE_KEY = 'claude-quota-notified';
 const deliveredThisSession = new Map<string, number>();
+// Only unsaved deliveries are replayed; a failed whole-record write must not hide disk changes.
+const unpersistedDeliveries = new Map<string, number>();
 const notificationsInFlight = new Set<string>();
 type NotificationPlugin = typeof import('@tauri-apps/plugin-notification');
 let notificationPluginPromise: Promise<NotificationPlugin> | undefined;
@@ -97,6 +99,7 @@ function pruneDeliveredThisSession(now: number): void {
   for (const [body, deliveredAt] of deliveredThisSession) {
     if (!isRecentDelivery(deliveredAt, now)) {
       deliveredThisSession.delete(body);
+      unpersistedDeliveries.delete(body);
     }
   }
 }
@@ -125,17 +128,23 @@ function commitNotificationDelivery(body: string, now: number): void {
   const result = loadNotified();
   if (result.status === 'failure') return;
   const notified = result.status === 'value' ? result.value : {};
-  const next: Record<string, number> = { [body]: now };
+  const next: Record<string, number> = Object.create(null);
   for (const [key, value] of Object.entries(notified)) {
     if (isRecentDelivery(value, now)) {
       next[key] = value;
     }
   }
-  writeStorageItem(DEDUPE_STORAGE_KEY, JSON.stringify(next), {
-    preserveSessionValue: true,
+  for (const [key, value] of unpersistedDeliveries) {
+    next[key] = Math.max(next[key] ?? value, value);
+  }
+  next[body] = now;
+  const saved = writeStorageItem(DEDUPE_STORAGE_KEY, JSON.stringify(next), {
+    preserveSessionValue: false,
     notifyUser: false,
     logErrorDetails: false,
   });
+  if (saved) unpersistedDeliveries.clear();
+  else unpersistedDeliveries.set(body, now);
 }
 
 function notificationFailure(

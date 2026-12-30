@@ -56,7 +56,9 @@ export default function QuotaOverview({ summaries, windows, forecasts, display, 
       const providerWindows = windows.filter((window) => window.provider === summary.id && Number.isFinite(window.usedPercent));
       // Visibility never changes which limit is most constrained.
       const headline = providerWindows.reduce<QuotaWindowSummary | undefined>((current, window) =>
-        !current || window.usedPercent > current.usedPercent ? window : current, undefined);
+        !current || window.usedPercent > current.usedPercent ||
+          (window.usedPercent === current.usedPercent && window.label === summary.usageLabel && current.label !== summary.usageLabel)
+          ? window : current, undefined);
       const used = headline?.usedPercent ?? (Number.isFinite(summary.usedPercent) ? summary.usedPercent : null);
       const percentage = used == null ? null : remainingPercent(used);
       const visibleWindows = providerWindows.filter((window) => display.weekly || !isWeekly(window));
