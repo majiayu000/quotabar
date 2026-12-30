@@ -444,7 +444,7 @@ export default function CodexPanel({
   const renderForecast = (role: CodexWindowRole, window: CodexRateLimitWindow) => {
     const forecast = getQuotaForecast(forecasts, codexWindowIdentity(role, window.windowMinutes));
     const pace = forecast ?? (window === officialWeeklyLimit && window === officialWeeklyWindow && !showingStaleLimits
-      ? weeklyPaceForecast(displayedWeeklyQuota) : undefined);
+      ? weeklyPaceForecast(displayedWeeklyQuota, Date.now(), window.resetsAt) : undefined);
     return pace ? <QuotaForecastLine forecast={pace} /> : null;
   };
   const exhaustedTip = weeklyExhausted

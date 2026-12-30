@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { CodexWeeklyQuota } from '../src/types/models';
 import {
   getLocalCapacityUnavailableMessage, getWeeklyTokenCapacity, communityIsStale,
   remainingWorkload, weeklyPaceForecast, checkWeeklyQuotaWindow,
@@ -100,4 +101,24 @@ it('stops local pace at the official reset despite tolerated clock skew', () => 
   } finally {
     clock.mockRestore();
   }
+});
+
+it('compares local pace with the official reset inside the allowed skew', () => {
+  const now = Date.parse('2026-12-28T12:00:00Z');
+  const minute = 60_000;
+  const reset = (minutes: number) => now + minutes * minute;
+  const quota: CodexWeeklyQuota = {
+    observedAt: new Date(now).toISOString(), resetsAt: new Date(reset(4)).toISOString(),
+    estimatedDepletionAt: new Date(reset(3)).toISOString(), windowMinutes: 10080,
+    usedPct: 95, remainingPct: 5, projectedPctAtReset: 110, status: 'likely_exhausted' as const,
+  };
+  const predict = (official: number, snapshot = quota) =>
+    weeklyPaceForecast(snapshot, now, reset(official) / 1000);
+  for (const official of [2, 3]) {
+    expect(predict(official)).toEqual({ kind: 'after_reset', resetAtMs: reset(official) });
+  }
+  expect(predict(5)).toEqual({ kind: 'before_reset', exhaustAtMs: reset(3), resetAtMs: reset(5) });
+  const slower = { ...quota, estimatedDepletionAt: undefined, projectedPctAtReset: 98, status: 'on_track' as const };
+  expect(predict(2, slower)).toEqual({ kind: 'after_reset', resetAtMs: reset(2) });
+  expect(predict(5, slower)).toBeUndefined();
 });

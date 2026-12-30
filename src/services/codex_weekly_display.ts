@@ -50,15 +50,19 @@ export function remainingWorkload(estimate: CodexWeeklyValueEstimate, now = Date
   return Math.floor(observedTokens * (100 - usedPct) / usedPct);
 }
 
-export function weeklyPaceForecast(quota: CodexWeeklyQuota | null, now = Date.now()) {
+export function weeklyPaceForecast(quota: CodexWeeklyQuota | null, now = Date.now(), officialResetSeconds?: number) {
   if (!quota || !Number.isFinite(quota.usedPct) || quota.usedPct < 5 || quota.usedPct >= 100) return undefined;
-  const resetAtMs = Date.parse(quota.resetsAt);
-  if (!(resetAtMs > now)) return undefined;
+  const localReset = Date.parse(quota.resetsAt);
+  const resetAtMs = officialResetSeconds === undefined ? localReset : officialResetSeconds * 1000;
+  if (!(localReset > now) || !Number.isFinite(resetAtMs) || resetAtMs <= now) return undefined;
   const exhaustAtMs = Date.parse(quota.estimatedDepletionAt ?? '');
-  if (exhaustAtMs > now && exhaustAtMs < resetAtMs) {
-    return { kind: 'before_reset' as const, exhaustAtMs, resetAtMs };
+  if (exhaustAtMs > now && exhaustAtMs < localReset) {
+    return exhaustAtMs < resetAtMs
+      ? { kind: 'before_reset' as const, exhaustAtMs, resetAtMs }
+      : { kind: 'after_reset' as const, resetAtMs };
   }
-  return quota.projectedPctAtReset > 0 && quota.projectedPctAtReset < 100
+  // A percentage projected only through the local reset cannot establish a later safe horizon.
+  return resetAtMs <= localReset && quota.projectedPctAtReset > 0 && quota.projectedPctAtReset < 100
     ? { kind: 'after_reset' as const, resetAtMs } : undefined;
 }
 
