@@ -22,9 +22,9 @@ function matchingCapacity(id) {
     && row.quotaWindow?.windowDurationMins === 10080
     && Number.isSafeInteger(row.sampleCount) && row.sampleCount > 0
     && Number.isFinite(row.observedQuotaPoints) && row.observedQuotaPoints >= 5
+    && Number.isFinite(row.fullWindowRawContext) && row.fullWindowRawContext > 0
     && !row.collectionIssue && row.status !== 'collecting');
-  const value = rows.length === 1 && rows[0].fullWindowRawContext;
-  return Number.isFinite(value) && value > 0 ? value : null;
+  return rows.length === 1 ? rows[0].fullWindowRawContext : null;
 }
 
 community.dataThrough = new Date(dataThrough).toISOString();
