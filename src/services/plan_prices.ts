@@ -9,7 +9,7 @@ export type PlanPrices = Partial<Record<PlanPriceProvider, number>>;
 
 export const PLAN_PRICES_STORAGE_KEY = 'quotabar.plan-prices';
 
-export function readSavedPlanPrices() {
+export function readSavedPlanPrices(refreshFromStorage = false) {
   return readStorageValue(PLAN_PRICES_STORAGE_KEY, (raw) => {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -25,7 +25,7 @@ export function readSavedPlanPrices() {
       prices[key] = value;
     }
     return prices;
-  }, { notifyUser: true });
+  }, { notifyUser: true, refreshFromStorage });
 }
 
 export function getSavedPlanPrices(): PlanPrices {
