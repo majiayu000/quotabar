@@ -392,16 +392,20 @@ describe('Analysis window', () => {
   });
 
   it.each([
-    { usd: null, label: '—' },
-    { usd: 1.239, label: '≥ $1.23' },
-    { usd: 0.00000198, label: '≥ $0.000001' },
-  ])('keeps the workspace, preview and both export formats consistent for $usd', async ({ usd, label }) => {
+    { usd: null, label: '—', malformed: 0 },
+    { usd: 1.239, label: '≥ $1.23', malformed: 0 },
+    { usd: 0.00000198, label: '≥ $0.000001', malformed: 0 },
+    { usd: 1.239, label: '≥ $1.23', malformed: 2 },
+    { usd: null, label: '—', malformed: 2 },
+  ])('keeps workspace, preview and exports consistent for $usd with $malformed parse errors', async ({ usd, label, malformed }) => {
     vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
     vi.spyOn(backend, 'analysisSource').mockResolvedValue('all');
     vi.spyOn(backend, 'analysisCatalog').mockResolvedValue({ sources: [], diagnostics: [] });
     const report = analysisReport(120);
     Object.assign(report.summaries[0].summary, {
-      cost: usd, cost_usd: usd, api_equivalent_cost_coverage: { percent: 50, cost_is_lower_bound: true },
+      cost: usd, cost_usd: usd, parse_error_entries: malformed,
+      ...(malformed ? { cost_kind: 'real', pricing_source: 'recorded' } : {}),
+      api_equivalent_cost_coverage: malformed ? null : { percent: 50, cost_is_lower_bound: true },
     });
     vi.spyOn(backend, 'analysisReport').mockResolvedValue(report);
     const save = vi.spyOn(backend, 'saveAnalysisSummary').mockResolvedValue('synthetic-export');
@@ -419,7 +423,7 @@ describe('Analysis window', () => {
       expect(preview.findAllByType('p').map(textOf)).toContain(`${label} · Cost reference`);
       for (const [title, format] of [['Save JSON to Downloads', 'json'], ['Save image card (SVG)', 'svg']]) {
         await click(title);
-        expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ cost_label: label, cost_usd: usd, cost_incomplete: true }), format);
+        expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ cost_label: label, cost_usd: usd, cost_incomplete: true, data_incomplete: malformed > 0, malformed_records: malformed }), format);
       }
     } finally {
       await act(async () => renderer?.unmount());
