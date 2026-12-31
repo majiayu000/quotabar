@@ -39,10 +39,13 @@ it('counts dates with records even when they report zero tokens', () => {
   expect(html).toContain('aria-label="2026-03-03 · 11 Tokens"');
 });
 
-it.each(['parse error', 'source error', 'complete'] as const)('labels daily calendar totals for a %s report', (kind) => {
+it.each(['parse error', 'source error', 'complete'] as const)('labels daily and hourly activity totals for a %s report', (kind) => {
   const report: AnalysisReport = {
     since: '2026-03-02', until: '2026-03-03', timezone: 'UTC', generated_at: '2026-03-03T12:00:00Z',
-    available_models: [], available_projects: [], hourly: [], projects: [],
+    available_models: [], available_projects: [], projects: [],
+    hourly: [{ source_name: 'codex', points: [
+      { hour: '2026-03-03T09:00:00', records: 1, tokens: { total_tokens: 7 } },
+    ] }],
     errors: kind === 'source error' ? ['one source unavailable'] : [],
     summaries: [{ source: 'codex', summary: {
       valid_entries: 1, skipped_entries: 0, parse_error_entries: kind === 'parse error' ? 1 : 0, models: [],
@@ -57,8 +60,9 @@ it.each(['parse error', 'source error', 'complete'] as const)('labels daily cale
   };
   const html = renderToStaticMarkup(createElement(UsageActivity, { report, onDate: () => {} }));
   const expected = kind === 'complete'
-    ? ['2026-03-02 · 0 Tokens', '2026-03-03 · 7 Tokens']
-    : ['2026-03-02 · — Tokens · Incomplete data', '2026-03-03 · ≥ 7 Tokens · Incomplete data'];
+    ? ['2026-03-02 · 0 Tokens', '2026-03-03 · 7 Tokens', '0:00 · 0 Tokens', '9:00 · 7 Tokens']
+    : ['2026-03-02 · — Tokens · Incomplete data', '2026-03-03 · ≥ 7 Tokens · Incomplete data',
+      '0:00 · — Tokens · Incomplete data', '9:00 · ≥ 7 Tokens · Incomplete data'];
   for (const label of expected) {
     expect(html).toContain(`aria-label="${label}"`);
     expect(html).toContain(`title="${label}"`);

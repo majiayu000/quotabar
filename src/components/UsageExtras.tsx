@@ -26,12 +26,25 @@ export function TokenComposition({ report }: { report: AnalysisReport }) {
   })}</dl></section>;
 }
 
+function hasIncompleteUsage(report: AnalysisReport): boolean {
+  return report.errors.length > 0 || report.summaries.some(({ summary }) => summary.parse_error_entries > 0);
+}
+
+function activityTokenLabel(total: number, incomplete: boolean): string {
+  const tokens = incomplete && total === 0 ? '—' : `${incomplete ? '≥ ' : ''}${count(total)}`;
+  return `${tokens} Tokens${incomplete ? t(" · Incomplete data") : ''}`;
+}
+
 export function HourlyPlot({ report }: { report: AnalysisReport }) {
   useLocale();
   const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, total: 0 }));
   for (const group of report.hourly) for (const point of group.points) hourly[Number(point.hour.slice(11, 13))].total += point.tokens.total_tokens;
   const hourlyMax = Math.max(...hourly.map((point) => point.total), 1);
-  return <div className="workspace-hourly" role="group" aria-label={t("Hourly usage distribution")}>{hourly.map(({ hour, total }) => <div key={hour} title={`${hour}:00 · ${count(total)} Tokens`} aria-label={`${hour}:00 · ${count(total)} Tokens`}><i style={{ height: `${total / hourlyMax * 100}%` }} /><small>{hour % 6 === 0 || hour === 23 ? `${hour}` : ''}</small></div>)}</div>;
+  const incomplete = hasIncompleteUsage(report);
+  return <div className="workspace-hourly" role="group" aria-label={t("Hourly usage distribution")}>{hourly.map(({ hour, total }) => {
+    const label = `${hour}:00 · ${activityTokenLabel(total, incomplete)}`;
+    return <div key={hour} title={label} aria-label={label}><i style={{ height: `${total / hourlyMax * 100}%` }} /><small>{hour % 6 === 0 || hour === 23 ? `${hour}` : ''}</small></div>;
+  })}</div>;
 }
 
 export function UsageActivity({ report, onDate }: { report: AnalysisReport; onDate: (date: string) => void }) {
@@ -42,14 +55,13 @@ export function UsageActivity({ report, onDate }: { report: AnalysisReport; onDa
     daily.set(point.date, (daily.get(point.date) ?? 0) + point.tokens.total_tokens);
     if (point.records > 0) recordedDates.add(point.date);
   }
-  const incomplete = report.errors.length > 0 || report.summaries.some(({ summary }) => summary.parse_error_entries > 0);
+  const incomplete = hasIncompleteUsage(report);
   const days = calendarDays(report.since, report.until);
   const max = Math.max(...daily.values(), 1);
   return <div className="workspace-activity-grid">
     <section className="analysis-section"><header><div><h2>{t("Activity calendar")}</h2><p>{days[0]} {t("to")}{" "}{days[days.length - 1]} {t("· Select a date to view sessions")}</p></div><small>{days.filter((day) => recordedDates.has(day)).length} {t("days with records")}</small></header><div className="workspace-heatmap" role="group" aria-label={t("Daily usage calendar")}>{days.map((day) => {
       const value = daily.get(day) ?? 0;
-      const tokens = incomplete && value === 0 ? '—' : `${incomplete ? '≥ ' : ''}${count(value)}`;
-      const label = `${day} · ${tokens} Tokens${incomplete ? t(" · Incomplete data") : ''}`;
+      const label = `${day} · ${activityTokenLabel(value, incomplete)}`;
       return <button key={day} aria-label={label} title={label} onClick={() => onDate(day)} style={{ background: value ? `color-mix(in srgb, var(--a-blue) ${25 + value / max * 75}%, var(--a-surface))` : 'var(--a-control)' }}><span>{Number(day.slice(8))}</span></button>;
     })}</div><p className="workspace-chart-note">{t("Color shows usage; dates without records stay blank. Up to the last 366 days are shown.")}</p></section>
     <section className="analysis-section"><header><div><h2>{report.since === report.until ? t("Hourly usage for this day") : t("Hourly distribution")}</h2><p>{report.timezone} · {report.since === report.until ? t("Aggregated by recorded timestamps") : t("Usage at the same hour is summed across this range")}</p></div></header><HourlyPlot report={report} /><p className="workspace-chart-note">{t("Usage events do not measure time online, so hours worked are not estimated.")}</p></section>
