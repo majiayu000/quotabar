@@ -308,7 +308,8 @@ export default function CostSummarySection({
   showTrend = true,
 }: CostSummarySectionProps) {
   useLocale();
-  const [overview, setOverview] = useState<CostOverview | null>(null);
+  const [sourceOverviews, setSourceOverviews] = useState<CostOverview[] | null>(null);
+  const overview = useMemo(() => sourceOverviews ? mergeCostOverviews(sourceOverviews) : null, [sourceOverviews]);
   const [daily, setDaily] = useState<CostDailyPoint[] | null>(null);
   const [sparkRange, setSparkRange] = useState<SparkRange>('7d');
   const [hoveredDay, setHoveredDay] = useState<CostDailyPoint | null>(null);
@@ -332,8 +333,7 @@ export default function CostSummarySection({
         const sources = Array.isArray(source) ? source : [source];
         const overviews = await Promise.all(sources.map((item) => backend.getCostOverview(item, force)));
         if (!overview_generation.isCurrent(generation)) return;
-        const data = mergeCostOverviews(overviews);
-        setOverview(data);
+        setSourceOverviews(overviews);
       } catch (err) {
         if (!overview_generation.isCurrent(generation)) return;
         setError(getCostSummaryErrorMessage(err));
@@ -386,9 +386,15 @@ export default function CostSummarySection({
   const topModels = primaryRange?.models.slice(0, 3) ?? [];
 
   const [budgets] = useMonthlyBudgets();
-  const monthlyBudget = getBudgetForSources(budgets, Array.isArray(source) ? source : [source]);
-  const monthRange = overview?.ranges.find((range) => range.range === 'month') ?? null;
-  const monthCost = monthRange ? monthRange.costUsd ?? monthRange.cost : null;
+  const sources = typeof source === 'string' ? [source] : source;
+  const monthlyBudget = getBudgetForSources(budgets, sources);
+  const budgetCosts = sources.filter((item) => budgets[item] != null).map((item) => {
+    const month = sourceOverviews?.find((row) => row.source === item)?.ranges.find((range) => range.range === 'month');
+    return month?.costUsd ?? (month?.currency === 'USD' ? month.cost : null);
+  });
+  const monthCost = budgetCosts.length && budgetCosts.every((cost) => cost != null && Number.isFinite(cost))
+    ? sumNullable(budgetCosts)
+    : null;
   const budgetPercent = monthlyBudget != null && monthCost != null
     ? (monthCost / monthlyBudget) * 100
     : null;
@@ -442,9 +448,9 @@ export default function CostSummarySection({
                   <div className="budget-row">
                     <span>{t("Monthly reference budget")}</span>
                     <strong>
-                      {formatCostMoney(monthCost, monthRange?.currency ?? 'USD')}
+                      {formatCostMoney(monthCost, 'USD')}
                       {' / '}
-                      {formatCostMoney(monthlyBudget, monthRange?.currency ?? 'USD')}
+                      {formatCostMoney(monthlyBudget, 'USD')}
                     </strong>
                   </div>
                   <div
