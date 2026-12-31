@@ -46,6 +46,8 @@ export default function ProjectPicker({ report, value, onChange }: {
   // WebKit on macOS does not focus a clicked <button>. Without a focusable ancestor the search box would blur
   // to nothing on mousedown and onBlur would unmount the popover before the click lands.
   return <div className="project-picker" ref={root} tabIndex={-1} onKeyDown={(event) => {
+    // Let the input method choose or cancel its candidate without moving focus.
+    if (event.nativeEvent?.isComposing || event.nativeEvent?.keyCode === 229) return;
     if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); trigger.current?.focus(); }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!open) return;

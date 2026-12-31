@@ -54,7 +54,7 @@ describe('project picker path search', () => {
 });
 
 describe('project picker focus containment', () => {
-  it('enters at the last option on ArrowUp from search and wraps in both directions', async () => {
+  it('leaves IME candidate keys alone, then enters and wraps options with arrow keys', async () => {
     const search = {};
     const doc = { activeElement: search, addEventListener: vi.fn(), removeEventListener: vi.fn() };
     vi.stubGlobal('document', doc);
@@ -71,8 +71,18 @@ describe('project picker focus containment', () => {
     });
     try {
       await act(async () => renderer.root.findByProps({ className: 'project-picker-trigger' }).props.onClick());
-      const press = (key: string) => renderer.root.findByProps({ className: 'project-picker' })
-        .props.onKeyDown({ key, preventDefault: vi.fn() });
+      const picker = () => renderer.root.findByProps({ className: 'project-picker' });
+      for (const nativeEvent of [{ isComposing: true }, { isComposing: false, keyCode: 229 }]) {
+        for (const key of ['ArrowDown', 'ArrowUp', 'Escape']) {
+          const event = { key, nativeEvent, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+          await act(async () => picker().props.onKeyDown(event));
+          expect(event.preventDefault).not.toHaveBeenCalled();
+          expect(event.stopPropagation).not.toHaveBeenCalled();
+          expect(doc.activeElement).toBe(search);
+          expect(renderer.root.findAllByProps({ role: 'dialog' })).toHaveLength(1);
+        }
+      }
+      const press = (key: string) => picker().props.onKeyDown({ key, preventDefault: vi.fn() });
       press('ArrowUp');
       expect(doc.activeElement).toBe(items[2]);
       press('ArrowDown');
