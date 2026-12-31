@@ -28,6 +28,16 @@ function providerHeadline(provider: ProviderSummary['id'], windows: readonly Quo
       !current || window.usedPercent > current.usedPercent ? window : current, undefined);
 }
 
+function willExhaustBeforeReset(
+  forecasts: QuotaForecastMap | undefined,
+  window: QuotaWindowSummary,
+  now: number,
+): boolean {
+  const forecast = getQuotaForecast(forecasts, window);
+  return forecast?.kind === 'before_reset' && forecast.resetAtMs === window.resetAtMs
+    && forecast.exhaustAtMs > now && forecast.exhaustAtMs < forecast.resetAtMs;
+}
+
 /**
  * When the most constrained fresh window is low or projected to run out before
  * its reset, points to one other fresh provider with substantially more
@@ -50,7 +60,7 @@ export function selectHeadroomHint(
   const constrained = headlines.reduce<QuotaWindowSummary | undefined>((current, window) =>
     !current || window.usedPercent > current.usedPercent ? window : current, undefined);
   if (!constrained) return null;
-  const runsOutFirst = getQuotaForecast(forecasts, constrained)?.kind === 'before_reset';
+  const runsOutFirst = willExhaustBeforeReset(forecasts, constrained, now);
   if (constrained.usedPercent < HEADROOM_WARNING_USED_PERCENT && !runsOutFirst) return null;
 
   const constrainedRemaining = 100 - constrained.usedPercent;
@@ -58,10 +68,7 @@ export function selectHeadroomHint(
     .filter((window) => window.provider !== constrained.provider)
     .filter((candidate) => !windows.some((window) => {
       if (window.provider !== candidate.provider || !Number.isFinite(window.usedPercent)) return false;
-      const forecast = getQuotaForecast(forecasts, window);
-      return forecast?.kind === 'before_reset'
-        && forecast.resetAtMs === window.resetAtMs
-        && forecast.exhaustAtMs > now && forecast.exhaustAtMs < forecast.resetAtMs;
+      return willExhaustBeforeReset(forecasts, window, now);
     }))
     .filter((window) => {
       const remaining = 100 - window.usedPercent;

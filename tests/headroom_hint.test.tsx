@@ -43,6 +43,27 @@ describe('cross-provider headroom hint', () => {
     expect(selectHeadroomHint(summaries, relaxed, forecasts, NOW)?.alternative).toBe(codexWeekly);
   });
 
+  it('withdraws forecast-only advice once the projected time passes between reads', () => {
+    const relaxed = { ...claudeWeekly, usedPercent: 70 };
+    const key = quotaWindowKey(relaxed);
+    const exhaustAtMs = NOW + 30_000;
+    const forecasts = { [key]: { kind: 'before_reset' as const, exhaustAtMs, resetAtMs: relaxed.resetAtMs! } };
+    expect(selectHeadroomHint(summaries, [relaxed, codexWeekly], forecasts, exhaustAtMs - 1)?.alternative).toBe(codexWeekly);
+    for (const now of [exhaustAtMs, exhaustAtMs + 1]) {
+      expect(selectHeadroomHint(summaries, [relaxed, codexWeekly], forecasts, now)).toBeNull();
+      expect(selectHeadroomHint(summaries, windows, forecasts, now)?.constrained).toBe(claudeWeekly);
+    }
+  });
+
+  it('does not attribute a prior-period forecast to the current headline', () => {
+    const relaxed = { ...claudeWeekly, usedPercent: 70 };
+    const key = quotaWindowKey(relaxed);
+    const forecasts = { [key]: { kind: 'before_reset' as const, exhaustAtMs: NOW + HOUR, resetAtMs: relaxed.resetAtMs! } };
+    for (const resetAtMs of [undefined, relaxed.resetAtMs! + HOUR]) {
+      expect(selectHeadroomHint(summaries, [{ ...relaxed, resetAtMs }, codexWeekly], forecasts, NOW)).toBeNull();
+    }
+  });
+
   it('does not replace an expired headline with a less constrained sibling', () => {
     const expired = { ...codexWeekly, resetAtMs: NOW };
     const sibling = { ...codexWeekly, label: '5h', usedPercent: 10 };
