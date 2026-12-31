@@ -127,6 +127,37 @@ describe('interface size', () => {
       log.mockRestore();
     }
   });
+  it.each([
+    { key: UI_SCALE_KEY, saved: '1.25', expected: 1.25 },
+    { key: null, saved: null, expected: 1 },
+  ])('reconciles a session-only zoom after a confirmed external change ($key)', async ({ key, saved, expected }) => {
+    await mount();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => { throw new Error('write unavailable'); });
+      await act(async () => { await state.changeScale(1.5); });
+      expect(getSavedUiScale()).toBe(1.5);
+
+      const sync = () => act(async () => {
+        events.dispatchEvent(Object.assign(new Event('storage'), { key }));
+      });
+      store.set(UI_SCALE_KEY, 'invalid');
+      await sync();
+      expect(state.scale).toBe(1.5);
+      expect(getSavedUiScale()).toBe(1.5);
+
+      if (saved === null) store.delete(UI_SCALE_KEY); else store.set(UI_SCALE_KEY, saved);
+      await sync();
+      expect(state.scale).toBe(expected);
+      expect(getSavedUiScale()).toBe(expected);
+      expect(native.setZoom).toHaveBeenLastCalledWith(expected);
+      expect(localStorage.setItem).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.mocked(localStorage.setItem).mockRestore();
+      await act(async () => { await state.changeScale(1); });
+      log.mockRestore();
+    }
+  });
   it('uses 100% for a missing or invalid preference', () => {
     expect(getSavedUiScale()).toBe(1);
     store.set(UI_SCALE_KEY, '9');
